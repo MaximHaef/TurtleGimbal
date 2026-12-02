@@ -1,6 +1,6 @@
-# Flow-matching residual predictor (networks)
+# Flow-matching residual predictor
 
-PyTorch models for the learned part of the disturbance predictor (paper Sec. II-B-2, eq. 7). They generate M candidate residual trajectories R̂_k ∈ ℝ^{F×3} conditioned on C_k = (u_k, ω_{k-H+1:k}). Training runs off the Pi; the predictor node runs the exported ONNX model.
+Networks, dataset and training for the learned part of the disturbance predictor (paper Sec. II-B-2, eq. 7). The networks generate M candidate residual trajectories R̂_k ∈ ℝ^{F×6} for the IMU A gyro ω and accelerometer a (specific force), conditioned on C_k. The context and the residual deviate from the paper (`Paper_changes.md` §7). Training runs off the Pi; the predictor node will run the exported ONNX model (not implemented yet).
 
 | File | Content |
 |---|---|
@@ -8,31 +8,66 @@ PyTorch models for the learned part of the disturbance predictor (paper Sec. II-
 | `unet.py` | `UNet1D`: 1D temporal U-Net over the F steps, FiLM conditioning |
 | `dit.py` | `DiT`: transformer with one token per prediction step, adaLN-Zero conditioning |
 | `layers.py` | `VelocityNet` interface, `pack_context`, time and context embeddings |
+| `imu_mounting.py` | Estimates the IMU A mounting rotation ᴮR_A from the runs |
+| `dataset.py` | `load_run`, `make_windows`, `ResidualDataset`: contexts and residual targets from bag exports; split by run |
+| `train.py` | Training with validation, EMA weights, early stopping |
+| `evaluate.py` | RMSE, CRPS and interval coverage against the physical model and persistence |
 | `test_flow_matching.py` | Shapes, gradients, determinism, and a toy bimodal learning test |
+| `test_dataset.py` | No look-ahead, targets, dropped windows, mounting, split, training step, metrics (synthetic runs) |
+
+## Train on recorded runs
+
+From the repo root. Needs `torch`, `numpy`, `scipy`, `pandas`, `pyyaml`, no ROS. `data/` and `runs/` are in `.gitignore`.
+
+```bash
+# 1. once per bag: CSV export
+python3 tools/excitation/export_bag.py data/no_paper/<bag>
+# 2. once per IMU A mounting: writes data/no_paper/imu_a_mounting.yaml
+python3 tools/flow_predictor/imu_mounting.py data/no_paper
+# 3. train (--model unet or dit); writes best.pt and log.csv to --out
+python3 tools/flow_predictor/train.py --data data/no_paper --model unet --out runs/unet
+# 4. compare models on the validation run; use the test run once, at the end
+python3 tools/flow_predictor/evaluate.py runs/unet/best.pt --data data/no_paper
+python3 tools/flow_predictor/evaluate.py runs/unet/best.pt --data data/no_paper --split test
+```
+
+One epoch of the default U-Net on three runs takes about 100 s on the 4-core laptop CPU; `--device auto` uses a GPU if there is one.
+
+**Windows** (`make_windows`): one per `/base_command` stamp t_k, the instant the predictor node uses.
+
+| Part | Content |
+|---|---|
+| Context (d_c = 211) | last L = 15 commands (v, ω_z), odometry v at t_k, last H = 30 IMU A samples (ω, a) in B. Everything has a stamp ≤ t_k |
+| Physical rollout | `gimbal_predictor.physical_model.rollout` with u_k held, from odometry v and the newest IMU A yaw rate, plus g on a_z. τ_v, τ_ω from `gimbal.yaml` |
+| Target | IMU A ω and a at t_k + jΔt, j = 1..F (F = 20, Δt = 10 ms). a is low-passed (zero-phase, 15 Hz, `--acc-lowpass`); ω is not filtered |
+| Residual | target − rollout, so prediction = rollout + residual |
+
+Windows outside the sequence, across an IMU gap > 30 ms or a command gap > 50 ms, or with odometry older than `state_timeout` are dropped; the counts are printed. The split is by run (default: train s1 s2 s3, validation s4, test s5), because neighbouring windows overlap. Δt, F, H and L are training settings, not decided values (ARCHITECTURE.md §5).
+
+**Reading the evaluation:** the network should beat `physical` and `persistence`. The tables are also split by whether the command stays constant in the horizon, because a later command change cannot be known at t_k. With M samples, a perfect sampler covers slightly less than 50 % / 90 %; the ideal value is printed.
 
 ## Use
 
 ```python
 from flow_matching import FlowMatching
-from layers import context_dim, pack_context
 from unet import UNet1D          # or: from dit import DiT
 
-net = UNet1D(horizon=F, dim=3, context_dim=context_dim(H))    # DiT(horizon=F, dim=3, context_dim=...)
+net = UNet1D(horizon=F, dim=6, context_dim=cfg.context_dim)   # DiT(...); cfg = dataset.WindowConfig
 fm = FlowMatching(net)                                         # sigma_min=0, tau_sampling="uniform"
 fm.set_normalization(contexts, residuals)                      # training-set statistics, stored as buffers
 
-# training: contexts (B, 2+3H) from pack_context(u, omega_hist); residuals (B, F, 3)
+# training: contexts (B, d_c) and residuals (B, F, 6) from dataset.ResidualDataset
 loss = fm(residuals, contexts)        # flow-matching loss, same as fm.loss(...)
 loss.backward()
 
-# inference: M samples, N Euler steps -> (B, M, F, 3) in rad/s
+# inference: M samples, N Euler steps -> (B, M, F, 6) in rad/s, m/s^2
 R_hat = fm.sample(contexts, num_samples=M, num_steps=N)
 ```
 
 - **Loss** (`loss`, `forward`): linear path Z^τ = (1 − (1 − σ_min)τ) Z⁰ + τR, regressing v_η onto R − (1 − σ_min) Z⁰. `reduction="none"` gives the per-sample loss, e.g. for weighting.
 - **Sampling** (`sample`): eq. (7) with Δτ = 1/N. The context is encoded once and shared by all M samples and N steps. `enable_grad=True` keeps the graph through the whole integration, so a loss on the generated trajectories can also be back-propagated. `return_path=True` returns every Z^{τ_n}.
-- **Normalization:** C_k mixes m/s and rad/s, so contexts are normalized per feature and residuals per channel inside the module. Inputs and outputs are in physical units.
-- **Export:** `fm.sampler(N)` is a module with `forward(context, noise)`, where noise is (B, M, F, 3). N is fixed and unrolled. It traces with `torch.jit.trace`; `torch.onnx.export` is not tested yet (`onnx` is not installed). Check during export whether M stays a dynamic axis, or export with the final M.
+- **Normalization:** C_k mixes m/s, rad/s and m/s², so contexts are normalized per feature and residuals per channel inside the module. Inputs and outputs are in physical units.
+- **Export:** `fm.sampler(N)` is a module with `forward(context, noise)`, where noise is (B, M, F, 6). N is fixed and unrolled. It traces with `torch.jit.trace`; `torch.onnx.export` is not tested yet (`onnx` is not installed). Check during export whether M stays a dynamic axis, or export with the final M.
 
 ## Choices left open
 
@@ -44,4 +79,4 @@ H, F, M and N are TBD (ARCHITECTURE.md §5), so every class takes them as argume
 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -m pytest tools/flow_predictor -p no:cacheprovider
 ```
 
-Takes about 70 s on the laptop CPU, most of it in the two toy training runs.
+Takes about 80 s on the laptop CPU, most of it in the toy training runs.

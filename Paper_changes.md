@@ -2,7 +2,7 @@
 
 The implementation now uses the robot's body-velocity command as the model input instead of wheel angular-speed commands. The reason is the Kobuki (TurtleBot 2) base: its driver takes `(v, ω_z)` on `/commands/velocity`, and its serial protocol has no per-wheel command. The firmware drives the wheels from a (speed, radius) pair. Section and equation numbers below refer to [Bravo_Team.md](Bravo_Team.md) / `../Bravo_Team.pdf`.
 
-Sections 1–5 do not change the method: eqs. (3), (4) and (6)–(10) keep their form, and only the input u, eq. (5) and the wording that refers to them change. Section 6 extends the method: the predictor also predicts the IMU A accelerometer reading, and the controller uses it to compensate inertial loads on the gimbal ahead of time.
+Sections 1–5 do not change the method: eqs. (3), (4) and (6)–(10) keep their form, and only the input u, eq. (5) and the wording that refers to them change. Section 6 extends the method: the predictor also predicts the IMU A accelerometer reading, and the controller uses it to compensate inertial loads on the gimbal ahead of time. Section 7 changes the context and the residual targets used for training.
 
 ## 1. Input definition
 
@@ -141,3 +141,29 @@ Sec. I, last sentence: "... with gyroscope-weighted proposals and feedforward–
 
 **Sec. II-C, first paragraph.** "the prediction horizon must cover the actuation time" → "the prediction horizon must cover the delays of both the joint-rate path ($T_a$) and the torque path ($T_\tau$)".
 
+## 7. Training context and residual targets
+
+Implemented in `tools/flow_predictor/dataset.py`. The reasons come from the runs of 2026-11-30 and 2026-12-01 (lab floor).
+
+**Context (Sec. II-B, Sec. II-B-2).** The paper uses $\mathcal{C}_k = (u_k, \boldsymbol\omega_{k-H+1:k})$, extended by $\mathbf a_{k-H+1:k}$ in Section 6. The implementation uses
+
+$$
+\mathcal{C}_k = (u_{k-L+1:k},\ v_k,\ \boldsymbol\omega_{k-H+1:k},\ \mathbf a_{k-H+1:k}).
+$$
+
+- **Command history** $u_{k-L+1:k}$ (L = 15 messages, 0.3 s): the base reacts about 80–100 ms after a command (lag of highest correlation between command and IMU A yaw rate). With $u_k$ alone, a command issued just now and one issued 100 ms ago look the same until the base moves.
+- **Forward speed** $v_k$ from odometry: start value of the rollout, which the IMU history does not contain.
+
+**Residual (eq. 3, 4 and Sec. II-B-2).** The paper trains on one-step residuals $r_{k+j} = L^\top(x_{k+j+1} - f(x_{k+j}, u_{k+j}))$ with the recorded commands. The implementation uses the trajectory residual of the rollout that is run at inference, with $u_k$ held:
+
+$$
+R_{k,j} = \mathbf y_{k+j} - \hat{\mathbf y}^{\mathrm{phys}}_{k+j|k}, \qquad j = 1, \dots, F, \qquad \mathbf y = [\boldsymbol\omega^T, \mathbf a^T]^T,
+$$
+
+and the prediction is $\hat{\mathbf y}_{k+j|k} = \hat{\mathbf y}^{\mathrm{phys}}_{k+j|k} + \hat R_{k,j}$. For $\boldsymbol\omega$ with $u_k$ held, this is the one-step form up to an invertible linear map. Reasons:
+- The physical model reacts at once, the base after its dead time. With the recorded $u_{k+j}$, every command change inside the horizon puts a spike into the residual that the context cannot predict, and at inference $u$ is held anyway.
+- One-step residuals difference successive noisy gyro samples.
+
+**Initial state (changes Section 5).** $\omega_z$ at $t_k$ is the newest IMU A sample (in B) instead of the Kobuki gyro, which lags IMU A by 40–50 ms. $v$ still comes from odometry. The predictor node still uses the Kobuki gyro and has to be changed before a trained model is used.
+
+**Accelerometer targets.** Low-passed with a zero-phase 15 Hz filter (training setting), because of wheel and floor vibration. The context is not filtered. Lever-arm terms are not in the rollout ($\mathbf r_A$ is TBD); the residual contains them.

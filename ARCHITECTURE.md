@@ -22,7 +22,7 @@ The robot base is a Kobuki (TurtleBot 2). Its velocity command is the body veloc
 │ base_teleop: keyboard / excitation (or any other command source)      │
 │                                                                       │
 │  ┌─ predictor node (separate process, slow clock) ──────────────────┐ │
-│  │ context C_k = (u_k, ω_{k-H+1:k}, a_{k-H+1:k})                    │ │
+│  │ context C_k = (u_{k-L+1:k}, v_k, ω_{k-H+1:k}, a_{k-H+1:k})       │ │
 │  │ physics rollout (4)–(6) + flow-matching residuals (7)            │ │
 │  │ → M candidate trajectories X̂_k with timestamp t_k                │ │
 │  └───────────────┬──────────────────────────────────────────────────┘ │
@@ -107,7 +107,7 @@ Any other machine can drive the robot by publishing `/cmd_vel`; only one source 
 ### 4.2 Predictor node
 
 - Runs in its own process, so that inference never blocks the control loop.
-- Subscribes to `/base_command` and builds the context C_k from the latest command u_k = (v_cmd, ω_z,cmd), normalized, and the last H samples of IMU A: gyro ω and accelerometer a, both calibrated and rotated into the base frame B. A command older than `command_timeout` is not used; the predictor then publishes no prediction and gimbal_control falls back to feedback-only.
+- Subscribes to `/base_command` and builds the context C_k from the last L commands u = (v_cmd, ω_z,cmd), the odometry speed v at t_k, and the last H samples of IMU A: gyro ω and accelerometer a, both calibrated and rotated into the base frame B (Paper_changes.md §7; normalization is inside the network module). A command older than `command_timeout` is not used; the predictor then publishes no prediction and gimbal_control falls back to feedback-only.
 - Rolls out the physical model and adds residuals sampled by flow matching (eq. 7, N Euler steps). The predicted state is x = [v, ω, a] (d_x = 7) and the residual covers ω and a (d_r = 6), see Paper_changes.md §6. The physical model is eq. (6) driven directly by u_k. The wheel-speed limit is already applied by `base_command`, and eq. (5) is not used here. Time constants τ_v and τ_ω.
 - **Physical model (implemented, `physical_model.py`):**
   - **Start state:** v from `/odom` and ω_z from the Kobuki gyro (`/sensors/imu_data`), each the newest sample at or before the command stamp t_k (at most `state_timeout` older).
@@ -115,6 +115,7 @@ Any other machine can drive the robot by publishing `/cmd_vel`; only one source 
   - **Output** on `/gimbal/physical_prediction` (`gimbal_interfaces/BaseMotionPrediction`, stamp t_k), in the base frame:
     - angular velocity [0, 0, ω_z]
     - translational acceleration [dv/dt, v·ω_z, 0] (forward + centripetal, without gravity)
+  - **TODO (trained model):** the networks are trained with ω_z(t_k) from the newest IMU A gyro sample, not from the Kobuki gyro, which lags IMU A by 40–50 ms (Paper_changes.md §7). Change the start state when the network is integrated.
   - **TODO (accelerometer prediction):** the target quantity is the specific force at IMU A, as the accelerometer measures it: a = [dv/dt, v·ω_z, 0] − ᴮg + ω̇ × r_A + ω × (ω × r_A), with ᴮg = [0, 0, −g] (level ground) and the lever arm r_A from the base's center of rotation to IMU A. The current output lacks the gravity and lever-arm terms; `BaseMotionPrediction.linear_acceleration` changes meaning with them.
   - **Clocks:** all inputs are stamped on the robot Pi and only compared with each other. Whether the command is current is judged by its arrival time on the gimbal Pi, so a clock offset between the Pis does not stop the predictor.
   - **Parameters** in `gimbal.yaml`: `tau_v`, `tau_omega` (measured); `horizon_dt` (= Δt) and `horizon_steps` (= F) are TBD, and the node does not start without them.
@@ -143,14 +144,14 @@ Any other machine can drive the robot by publishing `/cmd_vel`; only one source 
 
 ### 4.5 Offline tools (not on the Pi)
 
-- Extract training data from rosbags: contexts C^(i) and residual trajectories R^(i) relative to the physical model, for ω and a. The accelerometer targets come from the calibrated IMU A accelerometer in B. Wheel and floor vibration make it much noisier than the gyro, so the targets probably need low-pass filtering to the bandwidth the gimbal motors can follow.
-- Calibrate IMU A: static accelerometer/gyro calibration (`imu_calibrate`, `src/gimbal_control/README.md`), then mounting rotation ᴮR_A and lever arm r_A (not implemented yet).
+- Extract training data from rosbags: contexts C^(i) and residual trajectories R^(i) relative to the physical model, for ω and a (`tools/flow_predictor/dataset.py`, from the CSV files of `export_bag.py`). The accelerometer targets come from the calibrated IMU A accelerometer in B. Wheel and floor vibration make it much noisier than the gyro, so the targets are low-passed (training setting: zero-phase, 15 Hz); the bandwidth the gimbal motors can follow is not known yet.
+- Calibrate IMU A: static accelerometer/gyro calibration (`imu_calibrate`, `src/gimbal_control/README.md`), then the mounting rotation ᴮR_A from the recorded runs (`tools/flow_predictor/imu_mounting.py`). The lever arm r_A is not implemented yet.
 - Identify the gimbal mass properties for G(q) (CAD, or static joint torques at several base tilts) and the torque-path delay T_τ.
 - Identify τ_v and τ_ω (and the base dead time T_d) from step responses: `tools/sysid/fit_base_dynamics.py` fits a first-order-plus-dead-time model to `/base_command` against the Kobuki gyro (ω_z) and wheel odometry (v). Sequence `base_teleop/config/sysid_steps.yaml`; procedure in `tools/sysid/README.md`.
 - Training-data runs (F9), run from the gimbal Pi (IMU A, excitation and recording there; only the relay on the robot Pi; chrony must sync the Pis because IMU A and the robot topics are stamped on different clocks): `tools/excitation/make_sequence.py` generates the excitation sequence (designed blocks + random segments, commanded path kept inside the free area, wheel speed below 0.9 × limit); `tools/excitation/check_bag.py` checks each bag right after recording. Procedure in `tools/excitation/README.md`.
 - Measure the Kobuki wheel-speed limit.
-- Train the flow-matching model and export it to ONNX.
-- Evaluate prediction error and compare controller configurations.
+- Train the flow-matching model (`tools/flow_predictor/train.py`) and export it to ONNX (not implemented yet).
+- Evaluate prediction error (`tools/flow_predictor/evaluate.py`) and compare controller configurations.
 
 ## 5. Requirements
 
@@ -196,15 +197,16 @@ Any other machine can drive the robot by publishing `/cmd_vel`; only one source 
 | Speed time constant | τ_v | 94 ms | Step response, `tools/sysid`, run `sysid_20260314_0116` (one run, gimbal mounted). First-order fit (R² 0.96); gain K = 0.74, T_d ≈ 0 |
 | Yaw-rate time constant | τ_ω | 120 ms | Step response, same run. First-order fit (R² 0.94); gain K = 0.66, T_d = 38 ms |
 | Base dead time (command → motion) | T_d | 38 ms (yaw), 0 ms (forward) | Same fit. Not in eq. (6); the physical model keeps K = 1 and T_d = 0, and the learned residual covers the rest (see note below) |
-| IMU A mounting rotation | ᴮR_A | **TBD** | Measured (gravity direction at rest + forward drive) |
+| IMU A mounting rotation | ᴮR_A | [[−0.999, 0.049, −0.012], [−0.020, −0.150, 0.988], [0.046, 0.987, 0.151]] | `imu_mounting.py` on 5 runs (2026-11-30 and 12-01): gravity at rest + forward drive. Runs agree within 0.3° (up) and 1.8° (forward); gyro yaw axis within 1.6° of up. Valid until IMU A is remounted. The exact values are in `imu_a_mounting.yaml` next to the runs |
 | IMU A lever arm | r_A | **TBD** | Measured from the base's center of rotation (midpoint between the wheels) |
 | IMU A accelerometer calibration | K, b_a | **TBD** | `imu_calibrate` |
 | Gimbal mass properties | m_ℓ, r_iℓ | **TBD** | CAD or static torque measurement; give G(q) |
 | Torque-path delay | T_τ | **TBD** | Measured |
-| Control period | Δt | **TBD** | Design choice |
+| Control period | Δt | **TBD** | Design choice. Training setting: 10 ms |
 | Actuation delay | T_a | **TBD** | Measured |
-| History length | H | **TBD** | Design choice |
-| Prediction horizon | F | **TBD** | From T4 |
+| History length | H | **TBD** | Design choice. Training setting: 30 |
+| Command history length | L | **TBD** | Design choice (Paper_changes.md §7). Training setting: 15 messages |
+| Prediction horizon | F | **TBD** | From T4. Training setting: 20 |
 | Trajectory samples | M | **TBD** | Limited by Pi 4 compute |
 | Flow integration steps | N | **TBD** | Limited by Pi 4 compute |
 
@@ -230,7 +232,7 @@ Repeat the run with a full battery before relying on the numbers.
 ## 7. Open Questions
 
 - Use the Kobuki gyro (`/sensors/imu_data_raw`) as extra context or as a reference for IMU A?
-- The residual now has to cover acceleration (d_r = 6); `tools/flow_predictor` still has 3 channels. Should the proposal weights (eq. 8) also use the accelerometer innovation, and with which Σ^acc and P_j?
+- Should the proposal weights (eq. 8) also use the accelerometer innovation, and with which Σ^acc and P_j?
 - How does τ_ff reach the motors: does the driver accept a current/torque feedforward, or must the Pi close the velocity loop and add τ_ff to its output?
 - Add the base angular-acceleration load (−I ω̇, from the predicted ω trajectory) to τ_ff?
 - Which DC motors, encoders and motor driver? Does the driver close the velocity loop itself, or must the Pi do it?
