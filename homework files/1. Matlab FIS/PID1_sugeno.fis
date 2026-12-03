@@ -1,0 +1,102 @@
+[System]
+Name='PID1_sugeno'
+Type='sugeno'
+Version=2.0
+NumInputs=4
+NumOutputs=3
+NumRules=16
+AndMethod='prod'
+OrMethod='probor'
+ImpMethod='prod'
+AggMethod='sum'
+DefuzzMethod='wtaver'
+
+[Input1]
+Name='oscillation'
+Range=[0 10]
+NumMFs=4
+MF1='low':'trimf',[-3.33 0 3.33]
+MF2='moderate':'trimf',[0 3.33 6.67]
+MF3='high':'trimf',[3.33 6.67 10]
+MF4='extreme':'trimf',[6.67 10 13.33]
+
+[Input2]
+Name='speed'
+Range=[0 10]
+NumMFs=4
+MF1='slow':'trimf',[-3.33 0 3.33]
+MF2='moderate':'trimf',[0 3.33 6.67]
+MF3='high':'trimf',[3.33 6.67 10]
+MF4='veryhigh':'trimf',[6.67 10 13.33]
+
+[Input3]
+Name='divergence'
+Range=[0 10]
+NumMFs=4
+MF1='slow':'trimf',[-3.33 0 3.33]
+MF2='moderate':'trimf',[0 3.33 6.67]
+MF3='rapid':'trimf',[3.33 6.67 10]
+MF4='veryrapid':'trimf',[6.67 10 13.33]
+
+[Input4]
+Name='offset'
+Range=[0 10]
+NumMFs=4
+MF1='low':'trimf',[-3.33 0 3.33]
+MF2='moderate':'trimf',[0 3.33 6.67]
+MF3='high':'trimf',[3.33 6.67 10]
+MF4='veryhigh':'trimf',[6.67 10 13.33]
+
+[Output1]
+Name='dKp'
+Range=[-1 1]
+NumMFs=7
+MF1='largeDec':'constant',[-1]
+MF2='modDec':'constant',[-0.667]
+MF3='slightDec':'constant',[-0.333]
+MF4='zero':'constant',[0]
+MF5='slightInc':'constant',[0.333]
+MF6='modInc':'constant',[0.667]
+MF7='largeInc':'constant',[1]
+
+[Output2]
+Name='dKi'
+Range=[-1 1]
+NumMFs=7
+MF1='largeDec':'constant',[-1]
+MF2='modDec':'constant',[-0.667]
+MF3='slightDec':'constant',[-0.333]
+MF4='zero':'constant',[0]
+MF5='slightInc':'constant',[0.333]
+MF6='modInc':'constant',[0.667]
+MF7='largeInc':'constant',[1]
+
+[Output3]
+Name='dKd'
+Range=[-1 1]
+NumMFs=7
+MF1='largeDec':'constant',[-1]
+MF2='modDec':'constant',[-0.667]
+MF3='slightDec':'constant',[-0.333]
+MF4='zero':'constant',[0]
+MF5='slightInc':'constant',[0.333]
+MF6='modInc':'constant',[0.667]
+MF7='largeInc':'constant',[1]
+
+[Rules]
+1 0 0 0, 3 0 5 (1) : 1
+2 0 0 0, 2 0 6 (1) : 1
+3 0 0 0, 1 0 7 (1) : 1
+4 0 0 0, 1 3 7 (1) : 1
+0 1 0 0, 6 0 5 (1) : 1
+0 2 0 0, 5 0 5 (1) : 1
+0 3 0 0, 3 0 5 (1) : 1
+0 4 0 0, 2 0 0 (1) : 1
+0 0 1 0, 3 0 5 (1) : 1
+0 0 2 0, 3 0 6 (1) : 1
+0 0 3 0, 3 3 7 (1) : 1
+0 0 4 0, 2 2 7 (1) : 1
+0 0 0 1, 5 5 0 (1) : 1
+0 0 0 2, 0 6 0 (1) : 1
+0 0 0 3, 5 7 0 (1) : 1
+0 0 0 4, 6 7 0 (1) : 1
