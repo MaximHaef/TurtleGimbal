@@ -7,6 +7,8 @@
 Choose between models on the validation runs; use --split test once at the end.
 Compares the mean of the M samples with the physical model alone and with
 persistence (the newest IMU A sample), and checks the spread of the samples.
+For a deterministic (--objective mse) checkpoint all M samples are equal: CRPS is
+then the mean absolute error, and the coverage numbers mean nothing.
 Writes metrics_<split>.json next to the checkpoint.
 """
 import argparse
@@ -26,7 +28,7 @@ REPORT_MS = [10, 50, 100, 150, 200]
 def load_checkpoint(path, device):
     ck = torch.load(path, map_location='cpu', weights_only=True)
     cfg = WindowConfig(**ck['window'])
-    model = build_model(ck['model'], cfg.horizon, cfg.context_dim, ck['net_args'])
+    model = build_model(ck['model'], cfg.horizon, cfg.context_dim, ck['net_args'], ck.get('objective', 'flow'))
     model.load_state_dict(ck['state_dict'])
     return model.to(device).eval(), cfg, ck
 
@@ -127,7 +129,7 @@ def main(argv=None):
               'command constant in the horizon': const, 'command changes in the horizon': ~const}
     results = {k: metrics(samples, ds, index, m) for k, m in groups.items() if m.any()}
     steps = [s for s in (round(ms / 1e3 / cfg.dt) - 1 for ms in REPORT_MS) if 0 <= s < cfg.horizon]
-    print(f'{ck["model"]} epoch {ck["epoch"]}, split {a.split}, M {a.num_samples}, N {a.num_steps}, '
+    print(f'{ck["model"]} ({ck.get("objective", "flow")}) epoch {ck["epoch"]}, split {a.split}, M {a.num_samples}, N {a.num_steps}, '
           f'acc low-pass {cfg.acc_lowpass:g} Hz')
     for k, res in results.items():
         print_table(k, res, steps, cfg.dt)

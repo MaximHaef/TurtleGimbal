@@ -7,12 +7,15 @@ Networks, dataset and training for the learned part of the disturbance predictor
 | `flow_matching.py` | `FlowMatching`: wraps a velocity network; training loss, Euler sampling, normalization, export wrapper |
 | `unet.py` | `UNet1D`: 1D temporal U-Net over the F steps, FiLM conditioning |
 | `dit.py` | `DiT`: transformer with one token per prediction step, adaLN-Zero conditioning |
+| `regression.py` | `Regression`: deterministic baseline, same backbone trained with MSE (`train.py --objective mse`) |
 | `layers.py` | `VelocityNet` interface, `pack_context`, time and context embeddings |
 | `imu_mounting.py` | Estimates the IMU A mounting rotation ᴮR_A from the runs |
 | `dataset.py` | `load_run`, `make_windows`, `ResidualDataset`: contexts and residual targets from bag exports; split by run |
 | `train.py` | Training with validation, EMA weights, early stopping |
 | `evaluate.py` | RMSE, CRPS and interval coverage against the physical model and persistence |
+| `replay_weighting.py` | Offline replay of the proposal weighting (eqs. 8, 9, `gimbal_control/proposal_weighting.py`) against a deterministic checkpoint: error at t + T_a over the ticks of one predictor period |
 | `test_flow_matching.py` | Shapes, gradients, determinism, and a toy bimodal learning test |
+| `test_regression.py` | Deterministic baseline: equal samples, same parameter count, learns a function |
 | `test_dataset.py` | No look-ahead, targets, dropped windows, mounting, split, training step, metrics (synthetic runs) |
 
 ## Train on recorded runs
@@ -26,9 +29,13 @@ python3 tools/excitation/export_bag.py data/no_paper/<bag>
 python3 tools/flow_predictor/imu_mounting.py data/no_paper
 # 3. train (--model unet or dit); writes best.pt and log.csv to --out
 python3 tools/flow_predictor/train.py --data data/no_paper --model unet --out runs/unet
+#    deterministic baseline with the same backbone (MSE instead of flow matching)
+python3 tools/flow_predictor/train.py --data data/no_paper --model unet --objective mse --out runs/unet_mse
 # 4. compare models on the validation run; use the test run once, at the end
 python3 tools/flow_predictor/evaluate.py runs/unet/best.pt --data data/no_paper
 python3 tools/flow_predictor/evaluate.py runs/unet/best.pt --data data/no_paper --split test
+# 5. weighting (eq. 8) vs deterministic: tune p0, p1 on val, then use them on test
+python3 tools/flow_predictor/replay_weighting.py --flow runs/unet/best.pt --det runs/unet_mse/best.pt --data data/no_paper --tune
 ```
 
 One epoch of the default U-Net on three runs takes about 100 s on the 4-core laptop CPU; `--device auto` uses a GPU if there is one.

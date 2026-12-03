@@ -4,7 +4,8 @@
     python3 tools/flow_predictor/train.py --data data/no_paper --model unet --out runs/unet
 
 Writes into --out: best.pt (lowest validation loss, EMA weights, full config) and
-log.csv. Validation uses fixed noise and flow times, so epochs are comparable. The
+log.csv. --objective mse trains the deterministic baseline (regression.py); its
+validation loss is an MSE and not comparable with the flow-matching loss. Validation uses fixed noise and flow times, so epochs are comparable. The
 test runs are only recorded in the checkpoint, never read (see evaluate.py).
 """
 import argparse
@@ -20,14 +21,17 @@ from torch.utils.data import DataLoader
 from dataset import ResidualDataset, default_config, load_mounting, split_runs
 from dit import DiT
 from flow_matching import FlowMatching
+from regression import Regression
 from unet import UNet1D
 
 D_R = 6
 
 
-def build_model(kind, horizon, context_dim, net_args):
+def build_model(kind, horizon, context_dim, net_args, objective='flow'):
+    """objective 'flow': flow matching (the method); 'mse': deterministic baseline, same backbone."""
     cls = {'unet': UNet1D, 'dit': DiT}[kind]
-    return FlowMatching(cls(horizon, D_R, context_dim, **net_args))
+    head = {'flow': FlowMatching, 'mse': Regression}[objective]
+    return head(cls(horizon, D_R, context_dim, **net_args))
 
 
 def pick_device(name):
@@ -110,6 +114,8 @@ def parser():
     p.add_argument('--val-runs', nargs='+', default=['s4'])
     p.add_argument('--test-runs', nargs='+', default=['s5'])
     p.add_argument('--model', choices=['unet', 'dit'], default='unet')
+    p.add_argument('--objective', choices=['flow', 'mse'], default='flow',
+                   help='flow matching, or the deterministic MSE baseline (default %(default)s)')
     p.add_argument('--dt', type=float, default=0.01, help='s (default %(default)s)')
     p.add_argument('--horizon', type=int, default=20, help='F (default %(default)s)')
     p.add_argument('--history', type=int, default=30, help='H (default %(default)s)')
@@ -148,13 +154,13 @@ def main(argv=None):
     print(f'train {len(train_set)} windows, val {len(val_set)} windows, device {device}')
 
     net_args = {'dropout': args.dropout}
-    model = build_model(args.model, cfg.horizon, cfg.context_dim, net_args)
+    model = build_model(args.model, cfg.horizon, cfg.context_dim, net_args, args.objective)
     model.set_normalization(train_set.context, train_set.residual)
-    print(f'{args.model}: {sum(p.numel() for p in model.parameters()) / 1e6:.2f} M parameters')
+    print(f'{args.model} ({args.objective}): {sum(p.numel() for p in model.parameters()) / 1e6:.2f} M parameters')
 
     def save(ema, epoch, val):
         torch.save({'state_dict': {k: v.cpu() for k, v in ema.state_dict().items()},
-                    'model': args.model, 'net_args': net_args, 'window': cfg.to_dict(),
+                    'model': args.model, 'objective': args.objective, 'net_args': net_args, 'window': cfg.to_dict(),
                     'R_BA': R_BA.tolist(), 'splits': {k: [str(d.name) for d in v] for k, v in splits.items()},
                     'args': vars(args), 'epoch': epoch, 'val_loss': val}, out / 'best.pt')
 
