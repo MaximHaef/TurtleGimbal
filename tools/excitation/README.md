@@ -7,7 +7,7 @@ Training data for the flow-matching residual (F9, ARCHITECTURE.md §4.2, §4.5).
 | `make_sequence.py` | Writes a sequence YAML for the `excitation` node (format of `base_teleop/sequence.py`) |
 | `check_bag.py` | Post-run checks of a recorded bag, ends with PASS or FAIL (needs ROS2 and IMU A in the bag) |
 | `export_bag.py` | Exports a bag to one CSV per topic plus `overview.png` and `path.png`. Needs no ROS (`pip install rosbags matplotlib`) |
-| `sequences/` | Sequence files that were played on the robot (`excitation_box07_s1.yaml`: `--box 0.7 --seed 1`, 7.3 min) |
+| `sequences/` | Sequence files for the 1 m free area: `excitation_box07_s<N>.yaml` = `--box 0.7 --seed <N>`, N = 1–5, about 7.3 min each. Same designed blocks, different random block |
 
 ## Quick start: one data-collection run
 
