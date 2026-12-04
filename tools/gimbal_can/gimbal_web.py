@@ -24,6 +24,8 @@ sys.path.append(os.path.expanduser('~/camera_test'))  # fallback; cam_stream.py 
 from cam_stream import Camera  # noqa: E402
 import gimbal_home as gh        # noqa: E402
 import tag_track                # noqa: E402
+import imu_stab                 # noqa: E402  (imports gimbal_control via imu_a)
+from imu_a import DEFAULT_CALIBRATION, ImuA  # noqa: E402
 
 MAX_FPS = 15.0          # frames processed per second (--fps)
 DETECT_SCALE = 0.5      # tag search on a half-size image (--detect-scale); 1.0 = full size
@@ -79,6 +81,12 @@ pre{background:#000;padding:8px;height:200px;overflow:auto;font-size:12px;white-
 <button id="cal">① 校正方向</button> <span id="calst"></span><br>
 增益 <input id="gain" type="number" min="0.05" max="0.8" step="0.05" value="0.4"><br>
 <button id="track">② 開始追蹤</button>
+<h3>IMU 穩定（只用 IMU A，沒有相機回授）</h3>
+<label><input type="checkbox" id="ax_yaw" checked style="width:auto"> yaw ±</label><input id="lim_yaw" type="number" min="5" max="90" value="45">°<br>
+<label><input type="checkbox" id="ax_pitch" style="width:auto"> pitch ±</label><input id="lim_pitch" type="number" min="5" max="45" value="30">°<br>
+<label><input type="checkbox" id="ax_roll" style="width:auto"> roll ±</label><input id="lim_roll" type="number" min="5" max="30" value="20">°<br>
+最快 <input id="srate" type="number" min="5" max="90" value="60"> °/s<br>
+<button id="stab">開始 IMU 穩定</button>
 <p class="warn">停止後馬達會撐在目前位置。緊急停止：斷 12V。</p>
 <label><input type="checkbox" id="cross" checked style="width:auto"> 顯示十字線</label>
 <h3>紀錄</h3><pre id="log"></pre>
@@ -106,7 +114,18 @@ $('track').onclick=()=>{
   if(!confirm(`雲台會跟著 tag 轉（yaw ±90°、pitch ±45° 以內），直到按「停止」。\\n確認轉動範圍內沒有手和線？`))return;
   post('/api/track',{gain:g});
 };
-const MODES={homing:'歸零中',calibrating:'校正中',tracking:'追蹤中'};
+$('stab').onclick=()=>{
+  const names=['yaw','pitch','roll'],axes=names.filter(n=>$('ax_'+n).checked);
+  if(!axes.length){alert('至少勾一軸');return;}
+  const limits={};for(const n of names)limits[n]=Number($('lim_'+n).value);
+  const r=Number($('srate').value);
+  const held=names.filter(n=>!axes.includes(n));
+  if(!confirm(`會動：${axes.map(n=>n+' ±'+limits[n]+'°').join('、')}，最快 ${r}°/s。
+撐住不動：${held.join('、')||'無'}。
+直到按「停止」。先歸零。確認轉動範圍內沒有手和線？`))return;
+  post('/api/stabilize',{axes:axes,limits:limits,max_rate:r});
+};
+const MODES={homing:'歸零中',calibrating:'校正中',tracking:'追蹤中',stabilizing:'IMU 穩定中'};
 async function poll(){
   try{
     const s=await (await fetch('/api/status')).json();
@@ -119,7 +138,7 @@ async function poll(){
     $('tfps').textContent=s.fps.toFixed(1)+' fps / '+s.detect_ms.toFixed(0)+' ms';
     $('temp').textContent=s.temp==null?'-':s.temp.toFixed(0)+' °C'+(s.temp>=80?'（過熱降頻）':s.temp>=70?'（偏熱）':'');
     $('temp').style.color=s.temp>=80?'#f56565':s.temp>=70?'#f6ad55':'';
-    $('home').disabled=$('cal').disabled=s.busy;
+    $('home').disabled=$('cal').disabled=$('stab').disabled=s.busy;
     $('track').disabled=s.busy||!s.calibrated;
     $('mode').textContent=s.mode?MODES[s.mode]:'待命';
     $('calst').textContent=s.calibrated?'已校正':'尚未校正';
@@ -256,7 +275,9 @@ class Gimbal:
         self.bus = can.Bus(interface='socketcan', channel='can0')
         self.positions = {1: None, 2: None, 3: None}
         self.log_lines = []
-        self.mode = None        # None, 'homing', 'calibrating' or 'tracking'
+        self.mode = None        # None, 'homing', 'calibrating', 'tracking' or 'stabilizing'
+        self.imu = None         # IMU A, opened at the first stabilisation (not used otherwise)
+        self.imu_calibration = DEFAULT_CALIBRATION if os.path.exists(DEFAULT_CALIBRATION) else ''
         self.stop = threading.Event()
         self.lock = threading.Lock()
         threading.Thread(target=self._poll, daemon=True).start()
@@ -295,6 +316,18 @@ class Gimbal:
     def start_track(self, gain):
         return self.start('tracking', lambda: tag_track.track(
             self.bus, self.cam, self.log, self.stop, gain=gain, on_pos=self.set_pos))
+
+    def start_stabilize(self, axes, limits, max_rate):
+        def fn():
+            if self.imu is None:
+                self.log(f'opening IMU A (calibration: {self.imu_calibration or "none"})')
+                self.imu = ImuA(calibration=self.imu_calibration)
+                time.sleep(0.5)
+            csv_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                    time.strftime('stab_%m%d_%H%M%S.csv'))
+            imu_stab.stabilize(self.bus, self.imu, self.log, self.stop, axes=axes, limits=limits,
+                               max_rate=max_rate, on_pos=self.set_pos, csv_path=csv_path)
+        return self.start('stabilizing', fn)
 
     def log(self, text):
         line = f'{time.strftime("%H:%M:%S")}  {text}'
@@ -384,6 +417,21 @@ def make_handler(cam, gimbal):
                 if not 0.05 <= gain <= 0.8:
                     return self.reply(400, '增益要在 0.05 到 0.8 之間'.encode(), 'text/plain; charset=utf-8')
                 if not gimbal.start_track(gain):
+                    return self.reply(409, f'忙碌中（{gimbal.mode}）'.encode(), 'text/plain; charset=utf-8')
+                self.reply(200, b'{}')
+            elif self.path == '/api/stabilize':
+                try:
+                    body = json.loads(self.rfile.read(int(self.headers.get('Content-Length', 0))) or b'{}')
+                    axes = [str(a) for a in body.get('axes', ['yaw'])]
+                    limits = {str(k): float(v) for k, v in body.get('limits', {}).items()}
+                    max_rate = float(body.get('max_rate', 60))
+                except (ValueError, TypeError, AttributeError):
+                    return self.reply(400, '格式錯誤'.encode(), 'text/plain; charset=utf-8')
+                bad = [a for a in axes if a not in imu_stab.NAMES] +                       [k for k, v in limits.items() if k not in imu_stab.NAMES or not 5 <= v <= imu_stab.MAX_LIMITS[k]]
+                if not axes or bad or not 5 <= max_rate <= 90:
+                    return self.reply(400, f'參數錯誤：{bad or axes}（範圍 5 到 yaw 90 / pitch 45 / roll 30，速度 5 到 90）'.encode(),
+                                      'text/plain; charset=utf-8')
+                if not gimbal.start_stabilize(axes, limits, max_rate):
                     return self.reply(409, f'忙碌中（{gimbal.mode}）'.encode(), 'text/plain; charset=utf-8')
                 self.reply(200, b'{}')
             elif self.path == '/api/stop':

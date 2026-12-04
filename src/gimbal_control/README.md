@@ -78,3 +78,16 @@ The fit is applied on top of the BNO08x reports that `open_bno08x` enables (the 
 7. To use it, copy the YAML to `src/gimbal_bringup/config/imu_a_calibration.yaml` and set `calibration_file` of `imu_a` in `gimbal.yaml` to its absolute path. `imu_node` then logs `calibration <path>` at startup and publishes the calibrated values on `/gimbal/imu_a`; `/gimbal/imu_a/raw` always carries the uncalibrated sensor reports. For data collection, also copy the YAML into each bag (`tools/excitation/README.md` §2.2).
 
 Gyro bias changes with every power-up and with temperature, so the stored b_g is only a starting value. Re-estimating it while the robot stands still at startup is the usual next step.
+
+## Gimbal kinematics (`kinematics.py`)
+
+Pure Python, no hardware: eqs. (1), (2) and the joint-rate commands of eq. (10) from `Bravo_Team.md`.
+
+- `q = [ψ, θ, φ]` = [yaw, pitch, roll] in rad, always in this order; the columns of J^B_ω follow it.
+- `GimbalKinematics(axis_order, R_0)`: `axis_order='yaw_roll_pitch'` (default, the order measured on the real gimbal on 2026-12-03: ᴮR_C = Rz(ψ) Rx(φ) Ry(θ) R_0, singular at roll = ±90°) or `'yaw_pitch_roll'` (the paper's eq. 1 and 2, singular at pitch = ±90°). Until the paper and ARCHITECTURE.md are updated, the two disagree on purpose.
+- `jacobian(q)` = J^B_ω, `R_BC(q)`, `feedforward_rates(q, ω̂_B, lam)` = q̇_ff, `feedback_rates(q, e_R, K_R, lam)` = q̇_fb, `damped_pinv(J, lam, lam_max, sigma_min)` = J#_λ (optional extra damping near the singularity; off by default, as in the paper).
+- `camera_rate_estimate(q, q̇_measured, ω_B)`: a "virtual IMU B", the camera rate in the camera frame from IMU A and the encoders. It depends on the model (axis order, R_0, joint offsets) and on the encoder rates, so it is not an independent measurement; evaluate stabilization with an independent check (e.g. AprilTag jitter).
+- `Limit(q_min, q_max, q_dot_max, q_ddot_max)`: all values required (none are chosen yet, ARCHITECTURE.md §5.3). Acceleration, then velocity and angle limits; the angle limit wins, the rate is also bounded by √(2·a·distance) so the joint brakes in time; outside the range only motion back is allowed.
+- Joint offsets and motor directions are the motor driver's job (motor IDs 1 yaw, 2 roll, 3 pitch; see `tools/gimbal_can/README.md`).
+
+Tests: `python3 -m pytest -p no:cacheprovider src/gimbal_control/test/test_kinematics.py` (includes the hand check: yaw 0°, roll 30°, pitch 0°, base 20 °/s about y → yaw +11.55 °/s, roll 0, pitch −23.09 °/s).
