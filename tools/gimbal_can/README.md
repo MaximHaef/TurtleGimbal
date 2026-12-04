@@ -132,13 +132,25 @@ python3 gimbal_home.py --dry-run         # plan only
 python3 gimbal_home.py --speed 30        # home all three
 ```
 
-Web page:
+Web page (camera stream, homing, AprilTag tracking). From the laptop:
 
 ```bash
+ssh user@user-desktop.local
+cd ~/gimbal_can
 setsid nohup python3 gimbal_web.py > /tmp/gimbal_web.log 2>&1 < /dev/null &
-# open http://user-desktop.local:8080
-pkill -f gimbal_web.py                   # stop
 ```
+
+Then open **http://user-desktop.local:8080** in a browser on the same network (or
+`http://<gimbal Pi IP>:8080`; the Wi-Fi IP is DHCP and changes). `setsid nohup` keeps the page
+running after you close the SSH window. Messages and errors go to `/tmp/gimbal_web.log`
+(`cat /tmp/gimbal_web.log`). Stop it with:
+
+```bash
+pkill -f gimbal_web.py
+```
+
+`~/gimbal_can` on the gimbal Pi is a copy of this folder; after changing the files here, copy them
+there again.
 
 Options: `--port`, `--rotate 0|90|180|270`, `--device /dev/videoN`, `--fps` (default 15),
 `--detect-scale` (default 0.5; 1.0 finds smaller or farther tags at more CPU).
