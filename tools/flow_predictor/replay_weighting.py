@@ -18,7 +18,7 @@ ticks of one predictor period. Methods:
   flow eq.8     weighted mean, weights updated with the gyro at steps 1..n
   det fresh     deterministic network from the newest /base_command window at t:
                 a bound for running inference at every tick (no inference time)
-  persistence   newest gyro (and accelerometer) sample held
+  persistence   newest gyro sample held
 
 The gyro "measurement" at step j is the IMU A gyro interpolated at t_k + j dt, the
 same signal as the gyro targets. Sigma_gyr is the per-axis gyro variance in the
@@ -50,7 +50,7 @@ class Windows:
 
     def __init__(self, run, cfg):
         w = make_windows(run, cfg)
-        self.t, self.phys, self.truth = w['t'], w['phys'], w['target_raw']
+        self.t, self.phys, self.truth = w['t'], w['phys'], w['target']
         self.last_imu, self.cmd_const = w['imu_hist'][:, -1], w['cmd_const']
         u_v = np.concatenate([w['u_hist'].reshape(len(self.t), -1), w['v'][:, None]], axis=1)
         self.context = pack_context(torch.as_tensor(u_v).float(), torch.as_tensor(w['imu_hist']).float())
@@ -96,7 +96,7 @@ def fresh_prediction(win, det_all, origins, n, a, dt):
 
 
 def collect(runs, flow, det, cfg, a_args):
-    """Per run: windows, origins, flow proposals (B, M, F, 6), deterministic predictions."""
+    """Per run: windows, origins, flow proposals (B, M, F, 3), deterministic predictions."""
     out = []
     for run in runs:
         win = Windows(run, cfg)
@@ -112,12 +112,12 @@ def collect(runs, flow, det, cfg, a_args):
 
 
 def errors(data, periods, leads, p0, p1, dt):
-    """Squared errors per method, period, lead: dict[(P, a)][method] -> (n_samples, 6), plus mask info."""
+    """Squared errors per method, period, lead: dict[(P, a)][method] -> (n_samples, 3), plus mask info."""
     res = {}
     for d in data:
         win, o, props = d['win'], d['origins'], d['props']
         n_max = max(periods)
-        hist = log_weight_history(props[..., :3], win.truth[o, :n_max - 1, :3], d['sigma2'], p0, p1)
+        hist = log_weight_history(props, win.truth[o, :n_max - 1], d['sigma2'], p0, p1)
         for P, a in itertools.product(periods, leads):
             for n in range(P):
                 i = n + a                                         # step index 1..F
@@ -138,7 +138,7 @@ def errors(data, periods, leads, p0, p1, dt):
 
 
 def omega_mse(res, method):
-    return float(np.mean([v[method][:, :3].sum(1).mean() for v in res.values()]))
+    return float(np.mean([v[method].sum(1).mean() for v in res.values()]))
 
 
 def tune(data, periods, leads, dt):
@@ -156,7 +156,7 @@ def tune(data, periods, leads, dt):
 METHODS = ['physical', 'persistence', 'det', 'flow mean', 'flow eq.8', 'det fresh']
 
 
-def table(res, dt, channels=(2, 0, 1, 3, 4)):
+def table(res, dt, channels=(2, 0, 1)):
     lines = []
     for group, sel in (('all', None), ('command changes in the horizon', False)):
         lines.append(f'\n{group}: RMSE at t + T_a, averaged over the controller ticks of one predictor period')
@@ -213,7 +213,7 @@ def main(argv=None):
         p0, p1 = a.p0, a.p1
     res = errors(data, periods, leads, p0, p1, dt)
     print(f'\n{ck["model"]} flow vs {ck_d["model"]} deterministic, split {a.split}, M {a.num_samples}, '
-          f'N {a.num_steps}, p0 {p0:g}, p1 {p1:g} (rad/s)^2, accel targets unfiltered')
+          f'N {a.num_steps}, p0 {p0:g}, p1 {p1:g} (rad/s)^2, RMSE in rad/s')
     print(table(res, dt))
 
     out = Path(a.out) if a.out else Path(a.flow).parent / f'replay_weighting_{a.split}.json'

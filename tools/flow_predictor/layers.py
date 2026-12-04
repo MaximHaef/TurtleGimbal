@@ -25,8 +25,8 @@ def pack_context(u: torch.Tensor, omega_hist: torch.Tensor) -> torch.Tensor:
     omega_hist: (B, H, 3)  last H IMU A samples, oldest first
     returns     (B, 2 + 3H)
 
-    dataset.py uses it with u = (last L commands, v), (B, 2L + 1), and IMU A
-    samples of gyro and accelerometer, (B, H, 6).
+    dataset.py uses it with u = (last L commands, v), (B, 2L + 1), and the IMU A
+    gyro, (B, H, 3).
     """
     return torch.cat([u, omega_hist.flatten(1)], dim=1)
 

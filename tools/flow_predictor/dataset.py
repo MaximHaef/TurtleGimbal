@@ -2,10 +2,13 @@
 
 One window per /base_command stamp t_k, the instant the predictor node uses:
 
-    context   C_k = (last L commands, v at t_k, last H IMU A samples), all with stamp <= t_k
-    phys      physical rollout (eq. 6) with u_k held, at t_k + j*dt, j = 1..F
-    target    IMU A gyro and accelerometer (low-passed) at t_k + j*dt, base frame B
-    residual  target - phys, (F, 6): omega [rad/s] then specific force a [m/s^2]
+    context   C_k = (last L commands, v at t_k, last H IMU A gyro samples), all with stamp <= t_k
+    phys      angular velocity of the physical rollout (eq. 6) with u_k held, at t_k + j*dt, j = 1..F
+    target    IMU A gyro at t_k + j*dt, base frame B
+    residual  target - phys, (F, 3) [rad/s]
+
+The accelerometer is not used here (Paper_changes.md 6); load_run still reads it
+for imu_mounting.py.
 
 IMU A is stamped by the gimbal Pi, commands and odometry by the robot Pi. The
 stamps are compared directly, so the Pis must be chrony-synced (check_bag.py).
@@ -20,7 +23,6 @@ import numpy as np
 import pandas as pd
 import torch
 import yaml
-from scipy.signal import butter, sosfiltfilt
 from torch.utils.data import Dataset
 
 from layers import context_dim, pack_context
@@ -29,8 +31,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / 'src' / 'gimbal_predictor'))
 from gimbal_predictor.physical_model import rollout  # noqa: E402
 
-GRAVITY = 9.80665   # m/s^2, same value as the IMU A calibration
-CHANNELS = ['wx', 'wy', 'wz', 'ax', 'ay', 'az']
+CHANNELS = ['wx', 'wy', 'wz']
 
 
 @dataclass
@@ -41,7 +42,6 @@ class WindowConfig:
     horizon: int = 20             # F
     history: int = 30             # H, IMU A samples
     cmd_history: int = 15         # L, /base_command messages (50 Hz)
-    acc_lowpass: float = 15.0     # Hz, zero-phase low-pass on the accelerometer targets; 0 = off
     tau_v: float = 0.0            # s, see default_config
     tau_omega: float = 0.0        # s
     state_timeout: float = 0.1    # s, oldest odometry sample used for v
@@ -50,7 +50,7 @@ class WindowConfig:
 
     @property
     def context_dim(self):
-        return context_dim(self.history, u_dim=2 * self.cmd_history + 1, omega_dim=6)
+        return context_dim(self.history, u_dim=2 * self.cmd_history + 1, omega_dim=3)
 
     def to_dict(self):
         return asdict(self)
@@ -109,15 +109,6 @@ def unique_stamps(t, x):
     return t[keep], x[keep]
 
 
-def lowpass(t, x, cutoff, order=2):
-    """Zero-phase Butterworth low-pass of x (n, k) with stamps t; returns a uniform grid (t, x)."""
-    dt = float(np.median(np.diff(t)))
-    grid = np.arange(t[0], t[-1], dt)
-    xg = np.stack([np.interp(grid, t, c) for c in x.T], axis=1)
-    sos = butter(order, cutoff, 'low', fs=1.0 / dt, output='sos')
-    return grid, sosfiltfilt(sos, xg, axis=0)
-
-
 def _interp(tq, t, x):
     return np.stack([np.interp(tq, t, c) for c in x.T], axis=-1)
 
@@ -156,23 +147,17 @@ def make_windows(run, cfg):
     k, i_last, o_last = k[ok], i_last[ok], o_last[ok]
     t_k = t_k[ok]
 
-    imu = np.concatenate([run['gyro'], run['acc']], axis=1)
-    imu_hist = imu[i_last[:, None] + np.arange(-H + 1, 1)]           # oldest first
+    gyro = run['gyro']
+    imu_hist = gyro[i_last[:, None] + np.arange(-H + 1, 1)]          # oldest first
     u_hist = run['u'][k[:, None] + np.arange(-L + 1, 1)]
     u, v0, w0 = run['u'][k], run['odom_v'][o_last], run['gyro'][i_last, 2]
 
-    phys = np.empty((len(k), F, 6))
+    phys = np.empty((len(k), F, 3))
     for n in range(len(k)):
-        _, acc, omega = rollout(v0[n], w0[n], u[n, 0], u[n, 1], cfg.tau_v, cfg.tau_omega, cfg.dt, F)
-        phys[n, :, :3], phys[n, :, 3:] = omega, acc
-    phys[:, :, 5] += GRAVITY                                          # specific force, level ground
+        phys[n] = rollout(v0[n], w0[n], u[n, 0], u[n, 1], cfg.tau_v, cfg.tau_omega, cfg.dt, F)[2]
 
     tq = t_k[:, None] + cfg.dt * np.arange(1, F + 1)
-    ut, ux = unique_stamps(it, imu)
-    raw = _interp(tq, ut, ux)
-    target = raw.copy()
-    if cfg.acc_lowpass > 0:
-        target[:, :, 3:] = _interp(tq, *lowpass(ut, ux[:, 3:], cfg.acc_lowpass))
+    target = _interp(tq, *unique_stamps(it, gyro))
 
     # command held over the whole horizon (a change during it cannot be known at t_k)
     change = np.concatenate([[0], np.cumsum(np.any(np.diff(run['u'], axis=0) != 0, axis=1))])
@@ -180,11 +165,11 @@ def make_windows(run, cfg):
     cmd_const = change[k_end] == change[k]
 
     return {'t': t_k, 'u_hist': u_hist, 'v': v0, 'imu_hist': imu_hist, 'phys': phys,
-            'target': target, 'target_raw': raw, 'cmd_const': cmd_const, 'dropped': dropped}
+            'target': target, 'cmd_const': cmd_const, 'dropped': dropped}
 
 
 class ResidualDataset(Dataset):
-    """Windows of one or more runs. Items are (residual (F, 6), context (d_c,)), float32."""
+    """Windows of one or more runs. Items are (residual (F, 3), context (d_c,)), float32."""
 
     def __init__(self, run_dirs, R_BA, cfg, verbose=False):
         parts = []
@@ -199,7 +184,7 @@ class ResidualDataset(Dataset):
         self.cfg = cfg
         cat = lambda key: torch.as_tensor(np.concatenate([p[key] for p in parts]))  # noqa: E731
         f32 = lambda key: cat(key).float()                                          # noqa: E731
-        self.phys, self.target, self.target_raw = f32('phys'), f32('target'), f32('target_raw')
+        self.phys, self.target = f32('phys'), f32('target')
         self.residual = (cat('target') - cat('phys')).float()
         u_v = torch.cat([f32('u_hist').flatten(1), f32('v')[:, None]], dim=1)
         imu_hist = f32('imu_hist')

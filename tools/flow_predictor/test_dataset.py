@@ -9,13 +9,14 @@ import pytest
 import torch
 
 import dataset as dsm
-from dataset import GRAVITY, ResidualDataset, WindowConfig, make_windows, split_runs
+from dataset import ResidualDataset, WindowConfig, make_windows, split_runs
 from evaluate import coverage, crps, ideal_coverage
 from imu_mounting import estimate, rotation, warnings
 from train import build_model, fit
 
-CFG = WindowConfig(tau_v=0.094, tau_omega=0.12, acc_lowpass=0.0)
+CFG = WindowConfig(tau_v=0.094, tau_omega=0.12)
 T0 = 1000.0
+GRAVITY = 9.80665   # synthetic accelerometer, only used by the mounting estimate
 
 
 def signals(t):
@@ -52,7 +53,7 @@ def test_context_has_no_lookahead():
     ref = make_windows(run, CFG)
     n = 500
     t_k = ref['t'][n]
-    for key, t in (('gyro', 'imu_t'), ('acc', 'imu_t'), ('u', 'cmd_t'), ('odom_v', 'odom_t')):
+    for key, t in (('gyro', 'imu_t'), ('u', 'cmd_t'), ('odom_v', 'odom_t')):
         run[key] = run[key].copy()
         run[key][run[t] > t_k] += 100.0
     new = make_windows(run, CFG)
@@ -68,7 +69,7 @@ def test_context_is_the_newest_data_oldest_first():
     t_k = w['t'][n] + 1e-9
     i = np.flatnonzero(run['imu_t'] <= t_k)[-CFG.history:]
     k = np.flatnonzero(run['cmd_t'] <= t_k)[-CFG.cmd_history:]
-    assert np.array_equal(w['imu_hist'][n], np.c_[run['gyro'], run['acc']][i])
+    assert np.array_equal(w['imu_hist'][n], run['gyro'][i])
     assert np.array_equal(w['u_hist'][n], run['u'][k])
 
 
@@ -76,15 +77,15 @@ def test_targets_and_residual():
     run = make_run()
     w = make_windows(run, CFG)
     tq = w['t'][:, None] - T0 + CFG.dt * np.arange(1, CFG.horizon + 1)
-    gyro, acc = imu_truth(tq.ravel())
-    truth = np.concatenate([gyro, acc], 1).reshape(w['target'].shape)
-    assert np.allclose(w['target'], truth, atol=1e-4)
+    gyro, _ = imu_truth(tq.ravel())
+    assert w['target'].shape == (len(w['t']), CFG.horizon, 3)
+    assert np.allclose(w['target'], gyro.reshape(w['target'].shape), atol=1e-4)
     # rollout: starts at the IMU A yaw rate, first-order towards u_k
     n = 300
     w0, u = w['imu_hist'][n, -1, 2], w['u_hist'][n, -1]
     expect = u[1] + (w0 - u[1]) * np.exp(-CFG.dt * np.arange(1, CFG.horizon + 1) / CFG.tau_omega)
     assert np.allclose(w['phys'][n, :, 2], expect)
-    assert np.allclose(w['phys'][:, :, 5], GRAVITY)
+    assert np.all(w['phys'][..., :2] == 0)
 
 
 def test_cmd_const_flag():
@@ -121,15 +122,13 @@ def test_gap_duplicate_and_stale_windows():
     assert np.isfinite(make_windows(run, CFG)['target']).all()
 
 
-def test_lowpass_only_touches_the_accelerometer_targets():
+def test_accelerometer_is_not_used():
+    ref = make_windows(make_run(), CFG)
     run = make_run()
-    run['acc'] = run['acc'] + 0.5 * np.sin(2 * np.pi * 40 * run['imu_t'])[:, None]
-    w = make_windows(run, WindowConfig(**{**CFG.to_dict(), 'acc_lowpass': 15.0}))
-    assert np.array_equal(w['target'][..., :3], w['target_raw'][..., :3])
-    assert (w['target_raw'][..., 5] - GRAVITY).std() > 0.3
-    assert (w['target'][..., 5] - GRAVITY).std() < 0.05
-    assert np.array_equal(w['imu_hist'][5], np.c_[run['gyro'], run['acc']][
-        np.flatnonzero(run['imu_t'] <= w['t'][5] + 1e-9)[-CFG.history:]])
+    run['acc'] = run['acc'] + np.random.default_rng(0).normal(size=run['acc'].shape)
+    w = make_windows(run, CFG)
+    for key in ('imu_hist', 'phys', 'target'):
+        assert np.array_equal(ref[key], w[key]), key
 
 
 def test_mounting_is_recovered():
@@ -163,7 +162,7 @@ def test_split_rejects_shared_runs(tmp_path):
 def test_fit_reduces_the_loss(kind, monkeypatch):
     monkeypatch.setattr(dsm, 'load_run', lambda d, R: make_run(20.0))
     data = ResidualDataset(['a'], None, CFG)
-    assert data.context.shape[1] == CFG.context_dim == 211
+    assert data.context.shape[1] == CFG.context_dim == 121
     assert torch.allclose(data.phys + data.residual, data.target, atol=1e-4)
     torch.manual_seed(0)
     small = (dict(base_channels=16, channel_mults=(1, 2), blocks_per_level=1) if kind == 'unet'
@@ -180,6 +179,6 @@ def test_fit_reduces_the_loss(kind, monkeypatch):
 
 def test_crps_and_coverage():
     torch.manual_seed(0)
-    y, x = torch.randn(4000, 1, 6), torch.randn(4000, 32, 1, 6)
-    assert torch.allclose(crps(x, y), torch.full((1, 6), 1 / np.pi ** 0.5), atol=0.03)  # N(0,1): 1/sqrt(pi)
-    assert torch.allclose(coverage(x, y, 0.9), torch.full((1, 6), ideal_coverage(0.9, 32)), atol=0.03)
+    y, x = torch.randn(4000, 1, 3), torch.randn(4000, 32, 1, 3)
+    assert torch.allclose(crps(x, y), torch.full((1, 3), 1 / np.pi ** 0.5), atol=0.03)  # N(0,1): 1/sqrt(pi)
+    assert torch.allclose(coverage(x, y, 0.9), torch.full((1, 3), ideal_coverage(0.9, 32)), atol=0.03)

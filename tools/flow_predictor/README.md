@@ -1,6 +1,6 @@
 # Flow-matching residual predictor
 
-Networks, dataset and training for the learned part of the disturbance predictor (paper Sec. II-B-2, eq. 7). The networks generate M candidate residual trajectories R̂_k ∈ ℝ^{F×6} for the IMU A gyro ω and accelerometer a (specific force), conditioned on C_k. The context and the residual deviate from the paper (`Paper_changes.md` §7). Training runs off the Pi; the predictor node will run the exported ONNX model (not implemented yet).
+Networks, dataset and training for the learned part of the disturbance predictor (paper Sec. II-B-2, eq. 7). The networks generate M candidate residual trajectories R̂_k ∈ ℝ^{F×3} for the IMU A gyro ω (base angular velocity), conditioned on C_k. The context and the residual deviate from the paper (`Paper_changes.md` §7). Training runs off the Pi; the predictor node will run the exported ONNX model (not implemented yet).
 
 | File | Content |
 |---|---|
@@ -44,9 +44,9 @@ One epoch of the default U-Net on three runs takes about 100 s on the 4-core lap
 
 | Part | Content |
 |---|---|
-| Context (d_c = 211) | last L = 15 commands (v, ω_z), odometry v at t_k, last H = 30 IMU A samples (ω, a) in B. Everything has a stamp ≤ t_k |
-| Physical rollout | `gimbal_predictor.physical_model.rollout` with u_k held, from odometry v and the newest IMU A yaw rate, plus g on a_z. τ_v, τ_ω from `gimbal.yaml` |
-| Target | IMU A ω and a at t_k + jΔt, j = 1..F (F = 20, Δt = 10 ms). a is low-passed (zero-phase, 15 Hz, `--acc-lowpass`); ω is not filtered |
+| Context (d_c = 121) | last L = 15 commands (v, ω_z), odometry v at t_k, last H = 30 IMU A gyro samples ω in B. Everything has a stamp ≤ t_k. The accelerometer is not used |
+| Physical rollout | angular velocity of `gimbal_predictor.physical_model.rollout` with u_k held, from odometry v and the newest IMU A yaw rate. τ_v, τ_ω from `gimbal.yaml` |
+| Target | IMU A ω at t_k + jΔt, j = 1..F (F = 20, Δt = 10 ms), not filtered |
 | Residual | target − rollout, so prediction = rollout + residual |
 
 Windows outside the sequence, across an IMU gap > 30 ms or a command gap > 50 ms, or with odometry older than `state_timeout` are dropped; the counts are printed. The split is by run (default: train s1 s2 s3, validation s4, test s5), because neighbouring windows overlap. Δt, F, H and L are training settings, not decided values (ARCHITECTURE.md §5).
@@ -59,22 +59,22 @@ Windows outside the sequence, across an IMU gap > 30 ms or a command gap > 50 ms
 from flow_matching import FlowMatching
 from unet import UNet1D          # or: from dit import DiT
 
-net = UNet1D(horizon=F, dim=6, context_dim=cfg.context_dim)   # DiT(...); cfg = dataset.WindowConfig
+net = UNet1D(horizon=F, dim=3, context_dim=cfg.context_dim)   # DiT(...); cfg = dataset.WindowConfig
 fm = FlowMatching(net)                                         # sigma_min=0, tau_sampling="uniform"
 fm.set_normalization(contexts, residuals)                      # training-set statistics, stored as buffers
 
-# training: contexts (B, d_c) and residuals (B, F, 6) from dataset.ResidualDataset
+# training: contexts (B, d_c) and residuals (B, F, 3) from dataset.ResidualDataset
 loss = fm(residuals, contexts)        # flow-matching loss, same as fm.loss(...)
 loss.backward()
 
-# inference: M samples, N Euler steps -> (B, M, F, 6) in rad/s, m/s^2
+# inference: M samples, N Euler steps -> (B, M, F, 3) in rad/s
 R_hat = fm.sample(contexts, num_samples=M, num_steps=N)
 ```
 
 - **Loss** (`loss`, `forward`): linear path Z^τ = (1 − (1 − σ_min)τ) Z⁰ + τR, regressing v_η onto R − (1 − σ_min) Z⁰. `reduction="none"` gives the per-sample loss, e.g. for weighting.
 - **Sampling** (`sample`): eq. (7) with Δτ = 1/N. The context is encoded once and shared by all M samples and N steps. `enable_grad=True` keeps the graph through the whole integration, so a loss on the generated trajectories can also be back-propagated. `return_path=True` returns every Z^{τ_n}.
-- **Normalization:** C_k mixes m/s, rad/s and m/s², so contexts are normalized per feature and residuals per channel inside the module. Inputs and outputs are in physical units.
-- **Export:** `fm.sampler(N)` is a module with `forward(context, noise)`, where noise is (B, M, F, 6). N is fixed and unrolled. It traces with `torch.jit.trace`; `torch.onnx.export` is not tested yet (`onnx` is not installed). Check during export whether M stays a dynamic axis, or export with the final M.
+- **Normalization:** C_k mixes m/s and rad/s, so contexts are normalized per feature and residuals per channel inside the module. Inputs and outputs are in physical units.
+- **Export:** `fm.sampler(N)` is a module with `forward(context, noise)`, where noise is (B, M, F, 3). N is fixed and unrolled. It traces with `torch.jit.trace`; `torch.onnx.export` is not tested yet (`onnx` is not installed). Check during export whether M stays a dynamic axis, or export with the final M.
 
 ## Choices left open
 

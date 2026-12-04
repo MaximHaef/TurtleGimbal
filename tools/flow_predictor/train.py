@@ -4,9 +4,10 @@
     python3 tools/flow_predictor/train.py --data data/no_paper --model unet --out runs/unet
 
 Writes into --out: best.pt (lowest validation loss, EMA weights, full config) and
-log.csv. --objective mse trains the deterministic baseline (regression.py); its
-validation loss is an MSE and not comparable with the flow-matching loss. Validation uses fixed noise and flow times, so epochs are comparable. The
-test runs are only recorded in the checkpoint, never read (see evaluate.py).
+log.csv. The residual is that of the IMU A gyro (d_r = 3). --objective mse trains
+the deterministic baseline (regression.py); its validation loss is an MSE and not
+comparable with the flow-matching loss. Validation uses fixed noise and flow
+times, so epochs are comparable. The test runs are only recorded in the checkpoint, never read (see evaluate.py).
 """
 import argparse
 import copy
@@ -24,7 +25,7 @@ from flow_matching import FlowMatching
 from regression import Regression
 from unet import UNet1D
 
-D_R = 6
+D_R = 3                     # IMU A angular velocity
 
 
 def build_model(kind, horizon, context_dim, net_args, objective='flow'):
@@ -120,8 +121,6 @@ def parser():
     p.add_argument('--horizon', type=int, default=20, help='F (default %(default)s)')
     p.add_argument('--history', type=int, default=30, help='H (default %(default)s)')
     p.add_argument('--cmd-history', type=int, default=15, help='commands in the context (default %(default)s)')
-    p.add_argument('--acc-lowpass', type=float, default=15.0,
-                   help='Hz, accelerometer targets, 0 = off (default %(default)s)')
     p.add_argument('--epochs', type=int, default=40)
     p.add_argument('--patience', type=int, default=8)
     p.add_argument('--batch-size', type=int, default=256)
@@ -146,7 +145,7 @@ def main(argv=None):
     out.mkdir(parents=True, exist_ok=True)
 
     cfg = default_config(dt=args.dt, horizon=args.horizon, history=args.history,
-                         cmd_history=args.cmd_history, acc_lowpass=args.acc_lowpass)
+                         cmd_history=args.cmd_history)
     R_BA = load_mounting(args.mounting or Path(args.data) / 'imu_a_mounting.yaml')
     splits = split_runs(args.data, args.train_runs, args.val_runs, args.test_runs)
     train_set = ResidualDataset(splits['train'], R_BA, cfg, verbose=True)
