@@ -266,7 +266,7 @@ class Gimbal:
         return self.mode is not None
 
     def set_pos(self, node, pos):
-        self.positions[node] = pos
+        self.positions[node] = gh.joint_angle(pos)   # shown relative to the saved zero
 
     def start(self, mode, fn):
         """Run fn() in a thread as the one motor task; False if another task is running."""
@@ -306,7 +306,7 @@ class Gimbal:
         while True:
             if not self.busy:
                 for node in (1, 2, 3):
-                    self.positions[node] = gh.read(self.bus, node)
+                    self.positions[node] = gh.joint_angle(gh.read(self.bus, node))
             time.sleep(0.3)
 
     def start_home(self, speed):
