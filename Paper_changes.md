@@ -2,7 +2,7 @@
 
 The implementation now uses the robot's body-velocity command as the model input instead of wheel angular-speed commands. The reason is the Kobuki (TurtleBot 2) base: its driver takes `(v, ω_z)` on `/commands/velocity`, and its serial protocol has no per-wheel command. The firmware drives the wheels from a (speed, radius) pair. Section and equation numbers below refer to [Bravo_Team.md](Bravo_Team.md) / `../Bravo_Team.pdf`.
 
-Sections 1–5 do not change the method: eqs. (3), (4) and (6)–(10) keep their form, and only the input u, eq. (5) and the wording that refers to them change. Like the paper, the implementation predicts only the base angular velocity (d_r = 3). Section 6 records that an earlier extension to the accelerometer was dropped, so the paper needs no change there. Section 7 changes the context and the residual targets used for training.
+Sections 1–5 do not change the method: eqs. (3), (4) and (6)–(10) keep their form, and only the input u, eq. (5) and the wording that refers to them change. Like the paper, the implementation predicts only the base angular velocity (d_r = 3). Section 6 records that an earlier extension to the accelerometer was dropped, so the paper needs no change there. Section 7 changes the context and the residual targets used for training. Section 8 changes the gimbal kinematics (eqs. 1, 2) to the axis order and mounting measured on the hardware.
 
 ## 1. Input definition
 
@@ -99,3 +99,48 @@ with $\boldsymbol\omega$ the IMU A gyro in B ($d_r = 3$), and the prediction is 
 - One-step residuals difference successive noisy gyro samples.
 
 **Initial state (changes Section 5).** $\omega_z$ at $t_k$ is the newest IMU A sample (in B) instead of the Kobuki gyro, which lags IMU A by 40–50 ms. $v$ still comes from odometry. The predictor node still uses the Kobuki gyro and has to be changed before a trained model is used.
+
+## 8. Gimbal axis order and mounting (Sec. II-A, eqs. 1, 2)
+
+Measured on the hardware on 2026-12-03 and 2026-12-04 (PR #9; `src/gimbal_control/gimbal_control/kinematics.py`, `tools/gimbal_can/README.md`). The paper calls its axis sequence "an explicit hardware assumption, to be verified". The check found two differences.
+
+**Axis order.** The middle joint is roll and the inner joint is pitch, not the other way round. The joint vector stays $\mathbf{q} = [\psi, \theta, \phi]^T$ (yaw, pitch, roll) in this order, so Table I, $\dot{\mathbf{q}}$ and eq. (10) do not change. Only the order of the rotations along the chain changes.
+
+Sec. II-A, second paragraph:
+
+- Old: "the outer yaw, middle pitch, and inner roll joints rotate about the base $z$-axis, subsequent local $y$-axis, and subsequent local $x$-axis, respectively."
+- New: "the outer yaw, middle roll, and inner pitch joints rotate about the base $z$-axis, subsequent local $x$-axis, and subsequent local $y$-axis, respectively."
+
+Eq. (1):
+
+$$
+{}^W R_C = {}^W R_B \, {}^B R_G \, R_z(\psi) \, R_x(\phi) \, R_y(\theta) \, R_0. \tag{1}
+$$
+
+(${}^B R_G$ is explained under "Mounting" below.)
+
+Eq. (2), in the gimbal base frame G. The columns still follow $\mathbf{q}$ (yaw, pitch, roll):
+
+$$
+J^G_\omega(\mathbf{q}) = \begin{bmatrix} 0 & -\sin\psi\cos\phi & \cos\psi \\ 0 & \cos\psi\cos\phi & \sin\psi \\ 1 & \sin\phi & 0 \end{bmatrix}, \qquad
+J^B_\omega(\mathbf{q}) = {}^B R_G \, J^G_\omega(\mathbf{q}). \tag{2}
+$$
+
+Hand check (also a unit test): at $\psi = 0$, $\phi = 30°$, $\theta = 0$, a base rate of 20 °/s about G $y$ gives $\dot{\mathbf{q}}_{\mathrm{ff}}$ = (yaw +11.55, pitch −23.09, roll 0) °/s.
+
+Singularity (Sec. II-A, last paragraph, and ARCHITECTURE.md §6 "Jacobian singularity"):
+
+- Old: "The Jacobian is singular when $\cos\theta = 0$."
+- New: "The Jacobian is singular when $\cos\phi = 0$." ($|\det J| = |\cos\phi|$.) The mechanical range must keep **roll** away from ±90°. The stabilisation tests limit roll to ±20° by default and at most ±30°. With the roll motor limp, roll falls to about −90°, close to the singularity.
+
+The sentence "the axis sequence used here is an explicit hardware assumption, to be verified together with joint offsets and mounting alignment" can say instead that the sequence was verified on the hardware.
+
+**Mounting.** The paper assumes "an aligned mounting frame". On this robot the gimbal is turned −90° about $z$: at yaw 0 the camera looks to the Kobuki's right. The gimbal base frame G (x = camera direction at yaw 0, z up) is therefore related to the robot frame B by
+
+$$
+{}^B R_G = R_z(-90°), \qquad \text{i.e. } x_G = -y_B .
+$$
+
+Before this correction, pitch reacted to left/right tilts of the Kobuki instead of forward/back tilts. With $J^B_\omega = {}^B R_G J^G_\omega$ as in (2), eqs. (2) and (10) keep their form in the base frame B. The implementation instead rotates the IMU A rate into G ($\boldsymbol\omega_G = {}^G R_B\,\boldsymbol\omega_B$) and uses $J^G_\omega$. Both give the same $\dot{\mathbf{q}}$, because $J^\#_\lambda$ does not change when the output frame is rotated. ${}^B R_G$ is a mounting constant, like $R_0$ and ${}^B R_A$. For Table II, it can be listed as such or folded into the text ("the gimbal base is rotated by −90° about $z$").
+
+Not paper changes: the motor IDs (1 yaw, 2 roll, 3 pitch) and the motor-to-joint signs (+1, −1, +1) belong to the motor driver.
