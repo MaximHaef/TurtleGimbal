@@ -95,9 +95,11 @@ def track(bus, cam, log, stop, gain=0.4, deadband=12.0, on_pos=None):
     Jinv = np.linalg.inv(J)
     gh.enable_hold(bus, ROLL)
     target = {node: gh.enable_hold(bus, node) for node in AXES}
+    zero = {node: gh.turn_offset(target[node]) for node in AXES}   # saved zero may be at 360 after power-up
     for node in AXES:
-        if abs(target[node]) > LIMITS[node]:
-            raise gh.Abort(f'{gh.NAMES[node]} at {target[node]:.1f} deg is outside +-{LIMITS[node]:.0f}; home first')
+        if abs(target[node] - zero[node]) > LIMITS[node]:
+            raise gh.Abort(f'{gh.NAMES[node]} at {gh.joint_angle(target[node]):.1f} deg is outside '
+                           f'+-{LIMITS[node]:.0f}; home first')
     log(f'tracking (gain {gain}, deadband {deadband:.0f} px, yaw +-{LIMITS[YAW]:.0f}, pitch +-{LIMITS[PITCH]:.0f} deg)')
     seq, seen, moved_at = cam.seq, None, 0.0
     while not stop.is_set():
@@ -121,7 +123,7 @@ def track(bus, cam, log, stop, gain=0.4, deadband=12.0, on_pos=None):
         step = np.clip(-gain * Jinv @ e, -MAX_STEP, MAX_STEP)
         moved_at = time.monotonic()
         for k, node in enumerate(AXES):
-            new = float(np.clip(target[node] + step[k], -LIMITS[node], LIMITS[node]))
+            new = float(np.clip(target[node] + step[k], zero[node] - LIMITS[node], zero[node] + LIMITS[node]))
             if new == target[node]:
                 continue
             target[node] = new

@@ -45,6 +45,11 @@ int32 position + uint16 velocity) exists in the example but was not tested.
 - **Motors always power up disabled (limp).** The zero point is stored in the motor (MotorTool
   "设置零点", which also disables the motor; then "使能电机"), but the motor does not go there by
   itself. Homing is the controller's job: `gimbal_home.py` or the web page.
+- **After a power cycle a motor can report its position one turn off.** On 2026-12-04 yaw was
+  at about -10° but reported 350° (and 367° for +7°). Homing therefore goes to the multiple of
+  360° nearest to the reported position (`turn_offset`), the short way, never more than half a
+  turn; the old version would have turned yaw -367°. Tracking limits and the web page use the
+  angle from that zero (`joint_angle`). Verified on the hardware: yaw homed 367.17° → 360.00°.
 - The roll axis is unbalanced: limp, it falls to about -90°.
 - There is no software emergency stop: **cut the 12 V**. "Stop" in the scripts stops sending;
   the motors keep holding the last target.

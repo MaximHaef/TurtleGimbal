@@ -61,6 +61,22 @@ def read(bus, node):
     return send(bus, node, relative_zero())
 
 
+def turn_offset(pos):
+    """The multiple of 360 deg nearest to a reported position.
+
+    After a power cycle a motor can report its position one turn off: on 2026-12-04 yaw was at
+    about -10 deg but reported 350 deg (it seems to start in a 0..360 range around its own encoder
+    zero). The saved zero is then at 360, not 0, and moving to 0 would turn it almost a full
+    circle. Homing goes to the nearest multiple of 360 instead, and joint angles are
+    pos - turn_offset(pos)."""
+    return 360.0 * round(pos / 360.0)
+
+
+def joint_angle(pos):
+    """Reported position -> angle from the saved zero, in (-180, 180] deg. None stays None."""
+    return None if pos is None else pos - turn_offset(pos)
+
+
 def enable_hold(bus, node):
     """Enable one motor where it already is (target preloaded so it does not jump). Returns deg."""
     name = NAMES[node]
@@ -95,19 +111,24 @@ def ramp(bus, node, start, target, speed, stop=None):
 
 
 def home(bus, node, speed, log=print, stop=None):
-    """Enable one motor and ramp it to 0 deg. `stop` is an optional threading.Event."""
+    """Enable one motor and ramp it the short way to its saved zero (the multiple of 360 deg
+    nearest to where it is, see turn_offset). `stop` is an optional threading.Event."""
     name = NAMES[node]
     start = read(bus, node)
     if start is None:
         raise Abort(f'{name}: no reply')
-    log(f'{name:<5} at {start:8.2f} deg -> enable and move to 0 at {speed:.0f} deg/s '
-        f'(~{abs(start) / speed:.1f} s)')
+    target = turn_offset(start)
+    note = f' (reports {start:.2f} = {joint_angle(start):.2f} deg from zero; zero is at {target:.0f})' \
+        if target != 0.0 else ''
+    log(f'{name:<5} at {joint_angle(start):8.2f} deg -> enable and move to 0 at {speed:.0f} deg/s '
+        f'(~{abs(start - target) / speed:.1f} s){note}')
     start = enable_hold(bus, node)
-    ramp(bus, node, start, 0.0, speed, stop)
+    ramp(bus, node, start, target, speed, stop)
     time.sleep(0.5)
     end = read(bus, node)
-    ok = end is not None and abs(end) <= TOLERANCE_DEG
-    log(f'{name:<5} now at {end} deg  {"OK" if ok else "NOT AT ZERO"}')
+    ok = end is not None and abs(end - target) <= TOLERANCE_DEG
+    shown = 'no reply' if end is None else f'{joint_angle(end):.2f}'
+    log(f'{name:<5} now at {shown} deg  {"OK" if ok else "NOT AT ZERO"}')
     return ok
 
 
@@ -126,8 +147,12 @@ def main():
         if a.dry_run:
             for node in a.nodes:
                 pos = read(bus, node)
-                plan = f'would move {abs(pos):.1f} deg (~{abs(pos) / a.speed:.1f} s)' if pos is not None else ''
-                print(f'{NAMES[node]:<5} (ID{node}) at {pos} deg  {plan}')
+                plan = ''
+                if pos is not None:
+                    move = turn_offset(pos) - pos
+                    plan = (f'= {joint_angle(pos):.2f} deg from zero; would move {move:+.1f} deg '
+                            f'to {turn_offset(pos):.0f} (~{abs(move) / a.speed:.1f} s)')
+                print(f'{NAMES[node]:<5} (ID{node}) reports {pos} deg  {plan}')
             return
         results = [home(bus, node, a.speed) for node in a.nodes]
         print('done: all at zero, motors holding.' if all(results) else 'done, but not all at zero.')
