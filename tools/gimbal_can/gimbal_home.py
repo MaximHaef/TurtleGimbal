@@ -45,7 +45,10 @@ def send(bus, node, data):
     with BUS_LOCK:
         while bus.recv(timeout=0) is not None:
             pass
-        bus.send(can.Message(arbitration_id=0x600 + node, is_extended_id=False, data=data))
+        try:
+            bus.send(can.Message(arbitration_id=0x600 + node, is_extended_id=False, data=data))
+        except can.CanError:
+            return None     # socketcan: TX queue full because nothing acknowledges (12 V off, wiring)
         end = time.monotonic() + 0.2
         while time.monotonic() < end:
             m = bus.recv(timeout=0.02)
@@ -118,7 +121,7 @@ def main():
     if not 1.0 <= a.speed <= 60.0:
         p.error('--speed must be 1..60 deg/s')
 
-    bus = can.Bus(interface='slcan', channel='/dev/ttyACM0', bitrate=1000000)
+    bus = can.Bus(interface='socketcan', channel='can0')
     try:
         if a.dry_run:
             for node in a.nodes:

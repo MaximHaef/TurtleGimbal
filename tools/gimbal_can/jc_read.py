@@ -9,7 +9,7 @@ import time
 import can
 
 NAMES = {1: 'yaw', 2: 'roll', 3: 'pitch'}
-bus = can.Bus(interface='slcan', channel='/dev/ttyACM0', bitrate=1000000)
+bus = can.Bus(interface='socketcan', channel='can0')
 try:
     while bus.recv(timeout=0.05) is not None:
         pass

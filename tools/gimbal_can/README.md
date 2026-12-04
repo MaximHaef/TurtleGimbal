@@ -10,7 +10,7 @@ mode. What was learned here (protocol, IDs, axis order) feeds WP3 (CAN driver) a
 
 | Item | Setting |
 |---|---|
-| CAN adapter | CANable 2.0, slcan firmware, `/dev/ttyACM0`, 1 Mbit/s, python-can `interface='slcan'` (no sudo) |
+| CAN adapter | CANable 2.0 (STM32G431), candleLight firmware (gs_usb), socketcan `can0` at 1 Mbit/s, python-can `interface='socketcan'` (no sudo). Until 2026-12-04: slcan firmware on `/dev/ttyACM0`. See [CAN adapter](#can-adapter-candlelight-socketcan) |
 | Motors | JC2804 (JC28 three-axis kit), 11-12 V |
 | Node IDs | 1 = yaw (outer), 2 = roll (middle), 3 = pitch (inner, carries the camera). Set with the vendor tool MotorTool (serial) |
 | Camera | USB "DECXIN CAMERA", MJPG 1280x720 at 30 fps; found by name in `/dev/v4l/by-id` because it can re-enumerate as `/dev/video1` |
@@ -54,10 +54,63 @@ int32 position + uint16 velocity) exists in the example but was not tested.
   froze. `gimbal_web.py` now limits processing to 15 fps and searches for the tag on a half-size
   image. **This low-CPU version is not tested on the Pi yet.** Use a heatsink and fan.
 
+## CAN adapter (candleLight, socketcan)
+
+Flashed on 2026-12-04 from the slcan firmware (b158aa7) to the canable.io candleLight build for
+the CANable 2.0 (`canable2_fw-ba6b1dd.bin`, sha256 `81e6a675…934bf8`). Mainline candleLight
+does not support the STM32G431 yet; this build comes from the `multitarget` branch of
+normaldotcom/candleLight_fw. The Pi kernel's `gs_usb` driver handles it; the adapter appears as
+`1d50:606f canable2 gs_usb`.
+
+**can0 comes up by itself** when the adapter is plugged in. The udev rule
+`/etc/udev/rules.d/80-canable-can0.rules` (installed by `flash_candlelight.sh`) runs:
+
+```
+ip link set can0 up type can tq 58 prop-seg 7 phase-seg1 7 phase-seg2 2 sjw 1
+```
+
+That is the old slcan bit timing exactly: 170 MHz CAN clock, prescaler 10, 1+14+2 tq, SJW 1,
+sample point 88.2 %. Don't replace it with `bitrate 1000000`: the kernel would then pick 170 tq
+per bit with SJW 1, which tolerates much less clock difference between the nodes.
+
+Checks:
+- `ip -details -statistics link show can0`: `bitrate 1000000 sample-point 0.882`, state
+  `ERROR-ACTIVE`, error counters 0.
+- `python3 can_bench.py socketcan can0 300` (read-only: bus voltage of IDs 1-3, 300 times each).
+  Measured on 2026-12-04: 300/300 replies per motor, round trip median 0.77 ms, max 2.4 ms.
+  Before, with slcan: median 1.7–2.0 ms, max 3–4 ms.
+- `candump can0` shows all traffic (from `can-utils`).
+- After the switch, `jc_probe.py`, `jc_read.py` and homing (`gimbal_home.py --speed 30`) were
+  run on the hardware and work as before (2026-12-04).
+
+Differences from slcan:
+- If nothing acknowledges the frames (12 V off, wiring), they stay queued and `send` fails after
+  about 10 frames. `gimbal_home.send` turns that into "no reply". Queued frames go out once the
+  bus works again. To clear the queue and the error state, unplug and plug in the adapter (udev
+  sets can0 up again). Expected from the socketcan queue sizes; not yet tried with the 12 V off.
+- Several programs can open `can0` at the same time (each sees all frames). It is still not
+  allowed to run two of the scripts at once: they would mix up each other's replies.
+
+Flashing again (e.g. a new adapter). Done by you, on the gimbal Pi:
+1. `sudo apt install -y dfu-util can-utils`; put `canable2_fw-ba6b1dd.bin` from
+   `https://canable.io/builds/canable2/candlelight/` next to `flash_candlelight.sh`.
+2. Unplug the adapter. Bridge the two pads marked BOOT (tweezers) while plugging it in, then let
+   go. `lsusb` must show `0483:df11 STM Device in DFU Mode`.
+3. `sudo bash flash_candlelight.sh`: checks the file, backs up the flash, flashes, reads it back
+   and compares, installs the udev rule. It must end with `VERIFY OK` and `DONE`.
+4. Unplug and plug in the adapter normally.
+
+Back to slcan: in DFU mode, `sudo dfu-util -d 0483:df11 -c 1 -i 0 -a 0 -s 0x08000000:leave -D
+canable2-b158aa7.bin` (from `https://canable.io/builds/canable2/slcan/`), then change the scripts
+back to `can.Bus(interface='slcan', channel='/dev/ttyACM0', bitrate=1000000)`. The flash backup
+taken on 2026-12-04 is identical to that file.
+
 ## Files
 
 | File | Moves motors? | What it does |
 |---|---|---|
+| `flash_candlelight.sh` | no | Flashes candleLight onto the CANable 2.0 and installs the can0 udev rule (see above). Run with sudo, adapter in DFU mode. |
+| `can_bench.py` | no | Reads bus voltage of IDs 1-3 N times; replies and round-trip times. `can_bench.py socketcan can0 300` |
 | `jc_probe.py` | no | Listens on the bus, then asks IDs 1-8 for bus voltage. First check of wiring (the first failure was CAN H/L swapped). |
 | `jc_read.py` | no | Reads position, velocity and current of IDs 1-3 (relative 0°). |
 | `jc_first_move.py [id]` | yes | One motor: closed loop, +5°, -5°. Stops if it moves > 20°. |

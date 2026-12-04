@@ -253,7 +253,7 @@ class TagCamera(Camera):
 class Gimbal:
     def __init__(self, cam):
         self.cam = cam
-        self.bus = can.Bus(interface='slcan', channel='/dev/ttyACM0', bitrate=1000000)
+        self.bus = can.Bus(interface='socketcan', channel='can0')
         self.positions = {1: None, 2: None, 3: None}
         self.log_lines = []
         self.mode = None        # None, 'homing', 'calibrating' or 'tracking'

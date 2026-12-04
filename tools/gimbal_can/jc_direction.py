@@ -12,7 +12,7 @@ import can
 STEP = 30.0
 LIMIT = 45.0
 NAMES = {1: 'yaw', 2: 'roll', 3: 'pitch'}
-bus = can.Bus(interface='slcan', channel='/dev/ttyACM0', bitrate=1000000)
+bus = can.Bus(interface='socketcan', channel='can0')
 t0 = time.monotonic()
 
 
