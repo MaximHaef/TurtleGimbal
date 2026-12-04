@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only probe of JC smart motors over CANable (slcan, /dev/ttyACM0, 1 Mbit/s).
+"""Read-only probe of JC smart motors over CANable (candleLight firmware, socketcan can0, 1 Mbit/s).
 
 1. listen 2 s without sending anything
 2. for node IDs 1..8: send 'read bus voltage' (4B 00 04 00 ...) to 0x600+id and wait for 0x580+id
@@ -10,8 +10,8 @@ import time
 
 import can
 
-CHANNEL = sys.argv[1] if len(sys.argv) > 1 else '/dev/ttyACM0'
-bus = can.Bus(interface='slcan', channel=CHANNEL, bitrate=1000000)
+CHANNEL = sys.argv[1] if len(sys.argv) > 1 else 'can0'
+bus = can.Bus(interface='socketcan', channel=CHANNEL)
 
 
 def fmt(m):

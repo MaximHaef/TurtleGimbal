@@ -14,7 +14,7 @@ import can
 
 NODE = int(sys.argv[1]) if len(sys.argv) > 1 else 1
 LIMIT_DEG = 20.0
-bus = can.Bus(interface='slcan', channel='/dev/ttyACM0', bitrate=1000000)
+bus = can.Bus(interface='socketcan', channel='can0')
 t0 = time.monotonic()
 first_pos = None
 abort = False
