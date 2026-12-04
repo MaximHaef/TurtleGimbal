@@ -125,6 +125,7 @@ taken on 2026-12-04 is identical to that file.
 | `tag_track.py` | yes | AprilTag calibration and tracking (library, used by the web page). |
 | `gimbal_web.py` | yes (buttons) | Web page on port 8080: camera stream with AprilTag overlay, motor positions, Pi temperature, buttons for home / calibrate / track / stop. |
 | `sim_track.py` | no | Offline test of `tag_track` with a simulated gimbal and camera (lag, slow pitch, 0.1 s image latency). |
+| `kin_view.py` | no | Read-only web page on port 8081: encoder angles + IMU A through the gimbal kinematics (`src/gimbal_control/gimbal_control/kinematics.py`). See below. |
 
 ## Use (on the gimbal Pi)
 
@@ -174,6 +175,115 @@ new hardware test are still to do.**
 ```bash
 python3 sim_track.py                     # offline, no CAN traffic or motion; prints SIM OK
 ```
+
+## Kinematics check on the real gimbal (`kin_view.py`, read-only)
+
+Checks `kinematics.py` (Task 4) on the hardware without moving a motor. The only CAN frame it
+sends is "relative 0°" (`23 00 25 00 00 00 00 00`, a status read, as `jc_read.py`), checked
+before every send. IMU A is read directly over I2C with the same reader as `imu_node`.
+
+Needs `src/gimbal_control/gimbal_control/` next to it or at `../../src/gimbal_control` (it is found
+in the repo layout automatically), plus the BNO08x packages used by `imu_node`.
+
+```bash
+python3 kin_view.py                                  # open http://user-desktop.local:8081
+python3 kin_view.py --calibration /path/imu_a_calibration.yaml --log kin_run1.csv
+python3 kin_view.py --no-imu                         # encoders only
+```
+
+Do not run it together with `gimbal_web.py` / `gimbal_home.py` (same CAN adapter) or `imu_node`
+(same IMU A). Options: `--axis-order yaw_roll_pitch|yaw_pitch_roll`, `--signs YAW PITCH ROLL`
+(+1/-1 motor → joint; the pitch sign is not verified yet), `--rate` (Hz, default 50), `--lam`
+(damping of the displayed q̇_ff only, not a chosen controller value), `--tau` (s, derivative
+filter), `--imu-bus`, `--imu-address`.
+
+The page shows, in ° and °/s:
+
+| Row | Meaning |
+|---|---|
+| q | joint angles [yaw, pitch, roll] from motor IDs 1, 3, 2 |
+| q̇ | joint rates, filtered derivative of the encoder angles |
+| q̇_ff | −J#_λ ω_G: the joint rates that would cancel the base rotation (eq. 10) |
+| ω_G | IMU A gyro, calibrated, rotated into the robot frame B with ᴮR_A (ARCHITECTURE.md §5.3), then into the gimbal base frame G (see below) |
+| ᶜω_C | ᴳR_Cᵀ (ω_G + J q̇): camera rate from IMU A + encoders ("virtual IMU B") |
+| \|cos roll\| | distance from the singularity (red below 0.3) |
+
+The plot shows |ω_G| (grey) and |ᶜω_C| (green) over the last seconds.
+
+**Gimbal mounting.** The kinematics work in the gimbal base frame G: x = where the camera looks at
+yaw 0, z up. On this robot the gimbal is turned about z: at yaw 0 the camera looks to the Kobuki's
+**right** (G x = −B y), so ω_G = ᴳR_B ω_B with ᴳR_B = R_z(−90°)ᵀ (`GIMBAL_YAW_IN_B_DEG = -90` in
+`imu_a.py`; change it if the gimbal is mounted differently). Found on 2026-12-04: before this
+correction, pitch reacted to the Kobuki's left/right tilts instead of forward/back tilts.
+
+**Checklist** (motors limp: cut and restore 12 V; hold the roll joint, it falls to about −90°):
+
+1. Base still, turn ONE joint by hand: only that joint's q̇ moves. Note each sign (yaw + =
+   counter-clockwise from above, roll + = camera right side down, pitch + = record what you see).
+2. Base still, nothing touched: ω_G and ᶜω_C stay near 0 (only gyro noise).
+3. Hold the **camera** still (pointed at something far away) and rotate the **base** with the
+   other hand: the joints turn and ω_G is large, but ᶜω_C must stay near 0 and q̇ ≈ q̇_ff.
+   If ᶜω_C is large, the axis order, a joint sign or ᴮR_A is wrong; test one axis at a time and
+   fix it with `--signs` / `--axis-order`.
+
+Results on 2026-12-04:
+- Check 1: motor → joint signs **yaw +1, pitch −1, roll +1** (pitch: nose down = motor angle
+  decreases). These are the defaults in `imu_a.py` (`JOINT_SIGNS`) and `kin_view.py --signs`.
+- With roll left at about −75° (limp), turning the camera horizontally moved yaw and pitch
+  together in opposite motor directions (ratio −0.69): the pitch axis is then nearly vertical,
+  as the model predicts near the roll singularity.
+- Check 3 was inconclusive: holding the camera with one hand did not keep it still (the yaw joint
+  turned 18° for 78° of base rotation; limp motors have drag). A check against the camera image
+  (AprilTag) is planned instead.
+
+`imu_a.py` holds what kin_view and imu_stab share: the `gimbal_control` import path, IMU A
+(`ImuA`), ᴮR_A, motor IDs and joint signs.
+
+## Stabilisation from IMU A (step B, `imu_stab.py`)
+
+First use of the kinematics on the motors: feedforward only (eq. 10, no camera feedback). Every
+20 ms: ω_G from IMU A (base rate in the gimbal frame G) → rates of the enabled joints q̇_e = −J_e#_λ ω_G (`kinematics.py`, J_e = the
+columns of J^B_ω for the enabled joints; all three enabled = q̇_ff of eq. 10) → each target moves by
+q̇ · dt (position mode, the only mode verified on this hardware). Disabled joints are held; they must
+start within 10° of zero (home first). Limits: yaw ±45°, pitch ±30°, roll ±20° by default (max 90 /
+45 / 30; roll stays far from the ±90° singularity), rate ≤ 60 °/s. No IMU A sample for 0.2 s →
+hold. Stop → hold. It drifts slowly (it integrates the gyro); camera feedback will remove that.
+Every run writes `stab_MMDD_HHMMSS.csv` next to the script (wx, wy, wz = ω_G in °/s, commanded rates, targets and
+measured joint angles).
+
+On the web page: section "IMU 穩定": tick the joints, set the ranges and the rate, "開始 IMU 穩定",
+then "停止". IMU A is opened at the first use, so do not run `imu_node` or `kin_view.py` at the same
+time. Stand-alone: `python3 imu_stab.py --axes yaw pitch roll` (Ctrl-C to stop).
+
+Hardware checklist: home first; hands and cables clear (the camera USB cable needs slack for ±45°
+yaw); 12 V switch within reach; add one joint at a time; turn or tilt the base slowly first.
+
+Yaw only, 2026-12-04 (camera angle from IMU A + encoders, not an independent measurement):
+
+| Run | Rate limit | Base peak | Joint / base | Camera vs base (rms) | Lag |
+|---|---|---|---|---|---|
+| slow turns | 30 °/s | 56 °/s | −0.965 | −88 % | 60 ms |
+| fast turns | 30 °/s | 85 °/s | −0.742 | −45 % (rate limit hit 17 % of the time) | 60 ms |
+| faster | 30 °/s | 122 °/s | −0.621 | −46 % (33 %) | 60 ms |
+| fast turns | 60 °/s | 91 °/s | −0.906 | −86 % | 60 ms |
+
+The remaining error at high speed comes mostly from the ~60 ms lag (at 80 °/s that is ~5°): this is
+what the prediction (feedforward at t + T_a) is for. Motor following error stayed below 5°.
+
+(The yaw runs are unaffected by the mounting correction: a rotation about z keeps the z axis.)
+
+Pitch, roll and all three, 2026-12-04, after the mounting correction (slow tilts by hand, base up to
+~23 °/s; camera orientation from IMU A + encoders, not an independent measurement):
+
+| Run | Base motion | Joint / base | Camera vs base (rms) | Lag | Max follow error |
+|---|---|---|---|---|---|
+| pitch only | 37° p-p about G y | −1.004 | 0.31° vs 7.6° (−96 %) | 40 ms | 2.5° |
+| roll only | 26° p-p about G x | −1.005 | 0.26° vs 5.1° (−95 %) | 40 ms | 1.1° |
+| yaw + pitch + roll | turns and tilts, mixed, up to 14° | — | 0.38° vs 6.4° (−94 %) | 40 ms | 1.6° |
+
+For the three-axis run, "camera vs base" is the 3-D rotation angle from the start pose (base
+orientation integrated from ω_G, camera = base · ᴳR_C(q)). No limit or rate cap was hit; the camera
+ended 0.07° from its start orientation.
 
 ## Safety rules used
 
