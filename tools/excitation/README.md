@@ -7,7 +7,7 @@ Training data for the flow-matching residual (F9, ARCHITECTURE.md §4.2, §4.5).
 | `make_sequence.py` | Writes a sequence YAML for the `excitation` node (format of `base_teleop/sequence.py`) |
 | `check_bag.py` | Post-run checks of a recorded bag, ends with PASS or FAIL (needs ROS2 and IMU A in the bag) |
 | `export_bag.py` | Exports a bag to one CSV per topic plus `overview.png` and `path.png`. Needs no ROS (`pip install rosbags matplotlib`) |
-| `sequences/` | Sequence files for the 1 m free area: `excitation_box07_s<N>.yaml` = `--box 0.7 --seed <N>`, N = 1–5, about 7.3 min each. Same designed blocks, different random block |
+| `sequences/` | Sequence files for the 1 m free area: `excitation_box07_s<N>.yaml` = `--box 0.7 --seed <N>`, N = 1–5, about 7.3 min each. Same designed blocks, different random block. `excitation_box07_random_s<N>.yaml` = `--box 0.7 --seed <N> --rounds 3 --random-duration 55 --random-only`, about 3.9 min each: random block only, back to the start after each 55 s round |
 
 ## Quick start: one data-collection run
 
@@ -59,6 +59,8 @@ It prints the segment count, the total duration and how far the commanded path g
 | `--rounds` | 1 | each round adds about 7.5 min |
 | `--vmax`, `--wmax` | 0.2 m/s, 1.0 rad/s | the largest amplitudes of `sysid_steps.yaml`. **Raise them in steps only after the Kobuki wheel-speed limit has been measured** (ARCHITECTURE.md §4.5) |
 | `--track-width`, `--wheel-speed-limit` | 0.23 m, 0.7 m/s | Kobuki spec, unverified, same as `base_command.yaml`. The outer wheel speed stays below 0.9 × limit |
+| `--random-only` | off | a round is only rest, random block, return to start |
+| `--random-duration` | 120 s | length of the random block per round |
 
 One round contains:
 

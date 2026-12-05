@@ -1,0 +1,23 @@
+terrain: lab_floor_chopsticks
+date: 2026-12-05
+battery_start: 14.20          # V, Kobuki /sensors/battery_state (34 %), read from the bag
+battery_end: 14.10            # V (31 %). Low battery (paper runs on 2026-12-01: 16.1 V, 88 %)
+gimbal_mounted: true          # motors POWERED and holding (12 V on, closed loop), unlike the 11-30 / 12-01 runs (joints free)
+gimbal_hold_motor_deg: {yaw: 0.65, roll: 3.66, pitch: 9.1}   # last reported positions before gimbal_web stopped (motor deg)
+seed: 1
+sequence_file: excitation_box07_s1.yaml   # make_sequence.py --box 0.7 --seed 1
+git_commit: a9776e2           # gimbal Pi ~/TurtleGimbal on branch predictor-onnx-models; local gimbal.yaml: calibration_file set
+imu_rate: 100                 # Hz, report_interval 0.01
+imu_calibration: imu_a_calibration.yaml   # copy in this directory
+dynamic_calibration: false
+operator: Tanya
+slip_surface: bamboo chopsticks laid loose around the start position (not fixed), the wheels drive over them
+notes: >-
+  Obstacle condition: loose bamboo chopsticks scattered around the robot's start position on the
+  lab floor. Same sequence (seed 1) as gimbal_floor_s1 and gimbal_paper_s1. All 332 segments
+  played, not stopped, no contact (operator report). Farthest from the start 0.85 m (odometry,
+  t = 438 s), end 0.85 m from the start. Gimbal motors were powered and holding (12 V on), so the
+  gimbal was stiff, unlike the earlier runs with free joints. IMU A: 44387 samples over 444 s at
+  100 Hz; check_bag fails the gap check only by a hair: one gap of 30.5 ms (t = 292.5 s) and one of
+  29.4 ms (t = 32.6 s) against a 30.0 ms limit (3 periods), i.e. two samples missing; usable.
+  numpy on the gimbal Pi was upgraded to 1.26.4 the same day (onnxruntime install), not used here.
