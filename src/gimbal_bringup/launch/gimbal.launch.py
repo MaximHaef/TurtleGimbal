@@ -1,18 +1,37 @@
-"""Starts all gimbal nodes, each in its own process."""
+"""Starts all gimbal nodes, each in its own process.
+
+    ros2 launch gimbal_bringup gimbal.launch.py [model:=<name>|none|<path>]
+
+`model` overrides the predictor's residual network from gimbal.yaml
+(gimbal_predictor/models/README.md).
+"""
 import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 
-def generate_launch_description():
+def nodes(context):
     params = os.path.join(get_package_share_directory('gimbal_bringup'), 'config', 'gimbal.yaml')
-    return LaunchDescription([
+    model = LaunchConfiguration('model').perform(context)
+    predictor_params = [params] + ([{'model': model}] if model else [])
+    return [
         Node(package='gimbal_predictor', executable='predictor_node', name='predictor',
-             parameters=[params], output='screen'),
+             parameters=predictor_params, output='screen'),
         Node(package='gimbal_control', executable='control_node', name='gimbal_control',
              parameters=[params], output='screen'),
         Node(package='gimbal_vision', executable='vision_node', name='vision',
              parameters=[params], output='screen'),
+    ]
+
+
+def generate_launch_description():
+    return LaunchDescription([
+        DeclareLaunchArgument('model', default_value='',
+                              description='predictor model: folder name in gimbal_predictor/models, '
+                                          'path to a model folder, or none; empty = gimbal.yaml'),
+        OpaqueFunction(function=nodes),
     ])

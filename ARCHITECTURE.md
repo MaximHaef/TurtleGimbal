@@ -114,11 +114,13 @@ Any other machine can drive the robot by publishing `/cmd_vel`; only one source 
   - **Output** on `/gimbal/physical_prediction` (`gimbal_interfaces/BaseMotionPrediction`, stamp t_k), in the base frame:
     - angular velocity [0, 0, ω_z]
     - translational acceleration [dv/dt, v·ω_z, 0] (forward + centripetal, without gravity); not used by the method, `BaseMotionPrediction.linear_acceleration`
-  - **TODO (trained model):** the networks are trained with ω_z(t_k) from the newest IMU A gyro sample, not from the Kobuki gyro, which lags IMU A by 40–50 ms (Paper_changes.md §7). Change the start state when the network is integrated.
+  - **With a model,** ω_z(t_k) is the newest IMU A gyro sample (in B), as in training, not the Kobuki gyro, which lags IMU A by 40–50 ms (Paper_changes.md §7), and Δt, F, τ_v, τ_ω and the timeouts come from the model.
   - **Clocks:** all inputs are stamped on the robot Pi and only compared with each other. Whether the command is current is judged by its arrival time on the gimbal Pi, so a clock offset between the Pis does not stop the predictor.
   - **Parameters** in `gimbal.yaml`: `tau_v`, `tau_omega` (measured); `horizon_dt` (= Δt) and `horizon_steps` (= F) are TBD, and the node does not start without them.
-- Runs all M samples as one batch.
-- Publishes the M candidate trajectories X̂_k with the timestamp of step k.
+- **Model selection (implemented):** parameter `model` in `gimbal.yaml` or `ros2 launch gimbal_bringup gimbal.launch.py model:=<name>`: a folder in `src/gimbal_predictor/models/` (`model.onnx` + `model.yaml` with the training settings, written by `tools/flow_predictor/export_onnx.py`), a path to such a folder, or `none` (physical model only). Shipped: `unet`, `dit` (flow, N = 10), `unet_mse`, `dit_mse` (deterministic, M = 1). Details and conditions (clock sync, IMU A rate, calibration, mounting): `src/gimbal_predictor/models/README.md`.
+- **Context (implemented, `context.py`):** the same vector as `make_windows` (checked by `tools/flow_predictor/test_export.py`), rejected with the same gap and timeout limits. IMU A (gimbal-Pi stamps) is compared with t_k (robot-Pi stamp), as in the training data, so the Pis must be synced (T5).
+- Runs all M samples as one batch (ONNX Runtime, CPU, `inference_threads`). The subscriptions run on a second executor thread, so a slow inference does not stall the inputs.
+- Publishes the M candidate trajectories X̂_k (rollout + residuals) on `/gimbal/prediction` (`gimbal_interfaces/BaseMotionCandidates`, flat M·F·3 array) with the timestamp of step k, plus the inference time.
 - Runs slower than the control loop. The horizon covers the time until the next inference plus T_a.
 
 ### 4.3 gimbal_control node
@@ -146,7 +148,7 @@ Any other machine can drive the robot by publishing `/cmd_vel`; only one source 
 - Identify τ_v and τ_ω (and the base dead time T_d) from step responses: `tools/sysid/fit_base_dynamics.py` fits a first-order-plus-dead-time model to `/base_command` against the Kobuki gyro (ω_z) and wheel odometry (v). Sequence `base_teleop/config/sysid_steps.yaml`; procedure in `tools/sysid/README.md`.
 - Training-data runs (F9), run from the gimbal Pi (IMU A, excitation and recording there; only the relay on the robot Pi; chrony must sync the Pis because IMU A and the robot topics are stamped on different clocks): `tools/excitation/make_sequence.py` generates the excitation sequence (designed blocks + random segments, commanded path kept inside the free area, wheel speed below 0.9 × limit); `tools/excitation/check_bag.py` checks each bag right after recording. Procedure in `tools/excitation/README.md`.
 - Measure the Kobuki wheel-speed limit.
-- Train the flow-matching model (`tools/flow_predictor/train.py`) and export it to ONNX (not implemented yet).
+- Train the flow-matching model (`tools/flow_predictor/train.py`) and export it to ONNX (`tools/flow_predictor/export_onnx.py` → `src/gimbal_predictor/models/`).
 - Evaluate prediction error (`tools/flow_predictor/evaluate.py`) and compare controller configurations.
 
 ## 5. Requirements
@@ -198,8 +200,8 @@ Any other machine can drive the robot by publishing `/cmd_vel`; only one source 
 | History length | H | **TBD** | Design choice. Training setting: 30 |
 | Command history length | L | **TBD** | Design choice (Paper_changes.md §7). Training setting: 15 messages |
 | Prediction horizon | F | **TBD** | From T4. Training setting: 20 |
-| Trajectory samples | M | **TBD** | Limited by Pi 4 compute |
-| Flow integration steps | N | **TBD** | Limited by Pi 4 compute |
+| Trajectory samples | M | **TBD** | Limited by Pi 4 compute. `num_samples` in `gimbal.yaml`. Evaluation used 32; laptop (4 cores, 2 threads, U-Net): ~80 ms at M = 8, ~290 ms at M = 32 |
+| Flow integration steps | N | **TBD** | Limited by Pi 4 compute. Fixed in the exported graph; the shipped models use N = 10 (evaluation setting) |
 
 **Note on the base fit (`tools/sysid`):** The Kobuki is only roughly first-order. The values above are a compromise over all steps. What the learned residual has to cover:
 - **Speed shortfall:** the base reaches only 65–80% of the commanded speed, less at low wheel speeds (46% at 0.035 m/s). The wheel encoders and the gyro agree, so this is real.

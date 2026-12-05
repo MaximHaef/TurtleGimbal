@@ -1,6 +1,6 @@
 # Flow-matching residual predictor
 
-Networks, dataset and training for the learned part of the disturbance predictor (paper Sec. II-B-2, eq. 7). The networks generate M candidate residual trajectories R̂_k ∈ ℝ^{F×3} for the IMU A gyro ω (base angular velocity), conditioned on C_k. The context and the residual deviate from the paper (`Paper_changes.md` §7). Training runs off the Pi; the predictor node will run the exported ONNX model (not implemented yet).
+Networks, dataset and training for the learned part of the disturbance predictor (paper Sec. II-B-2, eq. 7). The networks generate M candidate residual trajectories R̂_k ∈ ℝ^{F×3} for the IMU A gyro ω (base angular velocity), conditioned on C_k. The context and the residual deviate from the paper (`Paper_changes.md` §7). Training runs off the Pi; `export_onnx.py` writes a model folder that the predictor node runs with ONNX Runtime (`src/gimbal_predictor/models/README.md`).
 
 | File | Content |
 |---|---|
@@ -13,9 +13,11 @@ Networks, dataset and training for the learned part of the disturbance predictor
 | `dataset.py` | `load_run`, `make_windows`, `ResidualDataset`: contexts and residual targets from bag exports; split by run |
 | `train.py` | Training with validation, EMA weights, early stopping |
 | `evaluate.py` | RMSE, CRPS and interval coverage against the physical model and persistence |
+| `export_onnx.py` | Checkpoint → `src/gimbal_predictor/models/<name>/` (`model.onnx` + `model.yaml`) for the predictor node; checks ONNX Runtime against PyTorch |
 | `replay_weighting.py` | Offline replay of the proposal weighting (eqs. 8, 9, `gimbal_control/proposal_weighting.py`) against a deterministic checkpoint: error at t + T_a over the ticks of one predictor period |
 | `test_flow_matching.py` | Shapes, gradients, determinism, and a toy bimodal learning test |
 | `test_regression.py` | Deterministic baseline: equal samples, same parameter count, learns a function |
+| `test_export.py` | Export matches PyTorch (U-Net, DiT, flow, MSE); the node's context (`gimbal_predictor/context.py`) equals `make_windows`; rejected windows |
 | `test_dataset.py` | No look-ahead, targets, dropped windows, mounting, split, training step, metrics (synthetic runs) |
 
 ## Train on recorded runs
@@ -36,6 +38,8 @@ python3 tools/flow_predictor/evaluate.py runs/unet/best.pt --data data/no_paper
 python3 tools/flow_predictor/evaluate.py runs/unet/best.pt --data data/no_paper --split test
 # 5. weighting (eq. 8) vs deterministic: tune p0, p1 on val, then use them on test
 python3 tools/flow_predictor/replay_weighting.py --flow runs/unet/best.pt --det runs/unet_mse/best.pt --data data/no_paper --tune
+# 6. export for the predictor node (needs onnx, onnxruntime), then rebuild gimbal_predictor
+python3 tools/flow_predictor/export_onnx.py runs/unet/best.pt --name unet -N 10
 ```
 
 One epoch of the default U-Net on three runs takes about 100 s on the 4-core laptop CPU; `--device auto` uses a GPU if there is one.
@@ -74,7 +78,7 @@ R_hat = fm.sample(contexts, num_samples=M, num_steps=N)
 - **Loss** (`loss`, `forward`): linear path Z^τ = (1 − (1 − σ_min)τ) Z⁰ + τR, regressing v_η onto R − (1 − σ_min) Z⁰. `reduction="none"` gives the per-sample loss, e.g. for weighting.
 - **Sampling** (`sample`): eq. (7) with Δτ = 1/N. The context is encoded once and shared by all M samples and N steps. `enable_grad=True` keeps the graph through the whole integration, so a loss on the generated trajectories can also be back-propagated. `return_path=True` returns every Z^{τ_n}.
 - **Normalization:** C_k mixes m/s and rad/s, so contexts are normalized per feature and residuals per channel inside the module. Inputs and outputs are in physical units.
-- **Export:** `fm.sampler(N)` is a module with `forward(context, noise)`, where noise is (B, M, F, 3). N is fixed and unrolled. It traces with `torch.jit.trace`; `torch.onnx.export` is not tested yet (`onnx` is not installed). Check during export whether M stays a dynamic axis, or export with the final M.
+- **Export:** `fm.sampler(N)` is a module with `forward(context, noise)`, where noise is (B, M, F, 3). N is fixed and unrolled. `export_onnx.py` exports it with the TorchScript exporter (`dynamo=False`, opset 17): B and M stay dynamic, one file. The dynamo exporter gave wrong DiT outputs, and `nn.MultiheadAttention`'s fused fast path has to be off for the TorchScript exporter. Away from the training contexts (e.g. `randn` in physical units) the DiT flow amplifies float rounding (10⁻³ rad/s), so the check uses contexts drawn from the training statistics.
 
 ## Choices left open
 

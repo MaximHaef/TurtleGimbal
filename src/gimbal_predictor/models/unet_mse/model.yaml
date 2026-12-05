@@ -1,0 +1,45 @@
+name: unet_mse
+model: unet
+objective: mse
+num_steps: null
+window:
+  dt: 0.01
+  horizon: 20
+  history: 30
+  cmd_history: 15
+  tau_v: 0.094
+  tau_omega: 0.12
+  state_timeout: 0.1
+  max_imu_gap: 0.03
+  max_cmd_gap: 0.05
+imu_period: 0.01
+R_BA:
+- - -0.9987336948100253
+  - 0.048755564019607185
+  - -0.012405717562698999
+- - -0.019624552538990002
+  - -0.1504997771125607
+  - 0.9884152437243743
+- - 0.046323684965251785
+  - 0.9874070650274889
+  - 0.15126600459138387
+context_dim: 121
+context_layout: '[v_cmd, w_cmd] x 15 commands (oldest first), v (/odom), IMU A gyro
+  in B x 30 samples (oldest first)'
+source:
+  checkpoint: runs/unet_mse/best.pt
+  epoch: 16
+  val_loss: 0.471837705631846
+  splits:
+    train:
+    - gimbal_floor_s1_20261130_1756
+    - gimbal_floor_s2_20261201_1634
+    - gimbal_floor_s3_20261130_1825
+    val:
+    - gimbal_floor_s4_20261130_1836
+    test:
+    - gimbal_floor_s5_20261201_1608
+  net_args:
+    dropout: 0.0
+exported: '2026-12-05T10:25:56'
+onnx_opset: 17

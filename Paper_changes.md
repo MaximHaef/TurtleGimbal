@@ -2,7 +2,7 @@
 
 The implementation now uses the robot's body-velocity command as the model input instead of wheel angular-speed commands. The reason is the Kobuki (TurtleBot 2) base: its driver takes `(v, ω_z)` on `/commands/velocity`, and its serial protocol has no per-wheel command. The firmware drives the wheels from a (speed, radius) pair. Section and equation numbers below refer to [Bravo_Team.md](Bravo_Team.md) / `../Bravo_Team.pdf`.
 
-Sections 1–5 do not change the method: eqs. (3), (4) and (6)–(10) keep their form, and only the input u, eq. (5) and the wording that refers to them change. Like the paper, the implementation predicts only the base angular velocity (d_r = 3). Section 6 records that an earlier extension to the accelerometer was dropped, so the paper needs no change there. Section 7 changes the context and the residual targets used for training. Section 8 changes the gimbal kinematics (eqs. 1, 2) to the axis order and mounting measured on the hardware.
+Sections 1–5 do not change the method: eqs. (3), (4) and (6)–(10) keep their form, and only the input u, eq. (5) and the wording that refers to them change. Like the paper, the implementation predicts only the base angular velocity (d_r = 3). Section 6 records that an earlier extension to the accelerometer was dropped, so the paper needs no change there. Section 7 changes the context and the residual targets used for training. Section 8 changes the gimbal kinematics (eqs. 1, 2) to the axis order and mounting measured on the hardware. Section 9 changes the motor interface from velocity mode to position setpoints; eq. (10) keeps its form, and a new eq. (11) integrates its output.
 
 ## 1. Input definition
 
@@ -98,7 +98,7 @@ with $\boldsymbol\omega$ the IMU A gyro in B ($d_r = 3$), and the prediction is 
 - The physical model reacts at once, the base after its dead time. With the recorded $u_{k+j}$, every command change inside the horizon puts a spike into the residual that the context cannot predict, and at inference $u$ is held anyway.
 - One-step residuals difference successive noisy gyro samples.
 
-**Initial state (changes Section 5).** $\omega_z$ at $t_k$ is the newest IMU A sample (in B) instead of the Kobuki gyro, which lags IMU A by 40–50 ms. $v$ still comes from odometry. The predictor node still uses the Kobuki gyro and has to be changed before a trained model is used.
+**Initial state (changes Section 5).** $\omega_z$ at $t_k$ is the newest IMU A sample (in B) instead of the Kobuki gyro, which lags IMU A by 40–50 ms. $v$ still comes from odometry. The predictor node does the same when a model is selected; with `model: none` (physical model only) it still starts from the Kobuki gyro.
 
 ## 8. Gimbal axis order and mounting (Sec. II-A, eqs. 1, 2)
 
@@ -144,3 +144,49 @@ $$
 Before this correction, pitch reacted to left/right tilts of the Kobuki instead of forward/back tilts. With $J^B_\omega = {}^B R_G J^G_\omega$ as in (2), eqs. (2) and (10) keep their form in the base frame B. The implementation instead rotates the IMU A rate into G ($\boldsymbol\omega_G = {}^G R_B\,\boldsymbol\omega_B$) and uses $J^G_\omega$. Both give the same $\dot{\mathbf{q}}$, because $J^\#_\lambda$ does not change when the output frame is rotated. ${}^B R_G$ is a mounting constant, like $R_0$ and ${}^B R_A$. For Table II, it can be listed as such or folded into the text ("the gimbal base is rotated by −90° about $z$").
 
 Not paper changes: the motor IDs (1 yaw, 2 roll, 3 pitch) and the motor-to-joint signs (+1, −1, +1) belong to the motor driver.
+
+## 9. Motor interface: position setpoints instead of velocity mode (Sec. II, II-C, II-D)
+
+**What changes.** The paper drives the gimbal motors in velocity mode with $\dot{\mathbf{q}}_{\mathrm{cmd}}$ (Sec. II, Fig. 2). The implementation integrates $\dot{\mathbf{q}}_{\mathrm{cmd}}$ on the gimbal computer into a joint-angle setpoint $\mathbf{q}_{\mathrm{ref}}$ and sends that to the motor drivers in position mode, every control period. Eq. (10) and the predicted feedforward keep their form; only the last step to the motors changes.
+
+**Why.**
+- The gimbal motors are direct-drive brushless motors (JC2804) with integrated drivers. Each driver closes a position loop around a velocity PI loop and a current loop, using its own encoder. The absolute-position command over CAN is verified on the hardware (`tools/gimbal_can/README.md`); the velocity command is documented but not yet tested.
+- **Fail-safe behaviour.** In position mode a motor holds its last setpoint when the gimbal computer, the control loop or the CAN link fails. In velocity mode it keeps turning at the last commanded rate, and the drivers have no command timeout. This matters for the safe stop (ARCHITECTURE.md F10).
+- **Joint-angle limits** become a clip of $\mathbf{q}_{\mathrm{ref}}$, which the driver then enforces itself.
+
+Velocity mode stays possible (driver register 0x0060 = 1, speed in register 0x0021); it can be added later for comparison.
+
+**Sec. II-C, new eq. (11) after eq. (10) (proposal):**
+
+> The motor drivers run in position mode. The limited joint-rate command is integrated into a joint-angle setpoint,
+>
+> $$
+> \mathbf{q}_{\mathrm{ref},k+1} = \mathrm{clip}\!\left(\mathbf{q}_{\mathrm{ref},k} + \Delta t\,\dot{\mathbf{q}}_{\mathrm{cmd},k},\ \mathbf{q}_{\min},\ \mathbf{q}_{\max}\right), \qquad \mathbf{q}_{\mathrm{ref},0} = \mathbf{q}(t_0), \tag{11}
+> $$
+>
+> which the drivers' position loops follow. To prevent wind-up when a motor saturates or is blocked, $\mathbf{q}_{\mathrm{ref}}$ is kept within $e_{\max}$ of the measured joint angles.
+
+(Eq. 11 is free since the accelerometer extension was dropped, Section 6.)
+
+**Effect on the delay.** A position loop follows a moving setpoint with a lag (for a proportional position loop with gain $K_p$, the following error is $\dot{\mathbf{q}}/K_p$), and the driver's trajectory profile limits its acceleration. Both become part of the actuation delay $T_a$. Since $T_a$ is measured end-to-end (from $\mathbf{q}_{\mathrm{ref}}$ to the joint motion) and the feedforward uses $\hat{\boldsymbol\omega}(t + T_a)$, the method does not change; only $T_a$, and with it the required horizon $F\,\Delta t$, may become larger. Prediction errors integrate into an angle error in both modes; the feedback removes it.
+
+**Sections to adjust**
+
+| Location | Old | New (proposal) |
+|---|---|---|
+| Sec. II, third paragraph (after Fig. 1) | "Their combined joint-rate command drives the motors in velocity mode; [...] Command limiting is included in the motor-command path." | "Their combined joint-rate command is integrated into joint-angle setpoints, which the motor drivers follow in position mode; [...] Command limiting is included in the motor-command path." |
+| Fig. 2 | Block "Motors / velocity mode", input $\dot{\mathbf{q}}_{\mathrm{cmd}}$ | Add an integrator block (eq. 11) between the sum and the motors; the motors block reads "Motors / position mode" with input $\mathbf{q}_{\mathrm{ref}}$. The encoder signal $\mathbf{q}$ to the kinematics stays |
+| Table I | – | New row: $\mathbf{q}_{\mathrm{ref}}$ \| Joint-angle setpoint sent to the motor drivers \| rad. Optionally also a row for $\dot{\mathbf{q}}_{\mathrm{cmd}}$, which (10) uses but Table I does not list |
+| Sec. II-C, after eq. (10) | "$\mathrm{Limit}$ enforces joint-angle, velocity, and acceleration constraints." | "$\mathrm{Limit}$ enforces joint-rate and joint-acceleration constraints; the joint-angle constraints are applied to the setpoint in (11)." Then the new text with eq. (11) |
+| Sec. II-C, last paragraph | "An IMU-based inner loop is planned, subject to the motor-driver interface." | "An IMU-based inner loop is planned. It acts through the same joint-angle setpoints, at the control rate, outside the drivers' own loops." |
+| Sec. II-C, first paragraph | "the prediction horizon must cover the actuation time" | No change needed. Optionally: "the actuation time, including the position loop's following lag" |
+| Table II, row $T_a$ | Actuation delay | Unchanged; the meaning widens to "from setpoint to joint motion". Optionally add $e_{\max}$ (anti-wind-up bound, rad) |
+| Sec. II-D, first paragraph | "Motor proportional–integral (PI) gains remain fixed after initial tuning" | "The motor drivers' position and velocity gains and trajectory limits remain fixed after initial tuning" |
+| Fig. 3 | Box "Tune motor PI gains (keep them fixed)" | "Tune motor driver gains (keep them fixed)" |
+| Abstract, Sec. I | "feedforward joint-rate commands", "motors respond with a delay" | No change: the commands are still joint rates (before eq. 11), and the delay statement still holds |
+
+**Still to check on the hardware** (before the paper states numbers):
+- How the drivers' trapezoidal position mode (current setting, ControlMode 2) behaves when the setpoint changes every control period. If the motion is not smooth, use a plain position mode, if the driver has one (register 0x0060), or velocity mode.
+- $T_a$ of this path: command a ramp in $\mathbf{q}_{\mathrm{ref}}$ and fit the lag of the encoder angle.
+
+Not paper changes: the CAN frames, register numbers and driver parameters (position gain, trapezoid limits) belong to the motor driver (`tools/gimbal_can/README.md`).
