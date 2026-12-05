@@ -4,10 +4,10 @@
 predictor:
   ros__parameters:
     # predictor_period: TBD  # s
-    # Residual network: a folder in gimbal_predictor/models (unet, dit, unet_mse, dit_mse), a path to a
-    # model folder, or none (physical model only). Override at launch: model:=dit. See models/README.md.
-    model: unet
-    # num_samples: TBD       # M, flow models only (evaluation used 32; limited by Pi 4 inference time, T3)
+    # Residual network: a folder in gimbal_predictor/models (unet_m, unet_s, unet_mse, ...), a path to a
+    # model folder, or none (physical model only). Override at launch: model:=unet_s. See models/README.md.
+    model: unet_m
+    # num_samples: TBD       # M, flow models only (replay: 8 is nearly as good as 32; limited by Pi 4 inference time, T3)
     inference_threads: 2     # ONNX Runtime threads; keep the control loop's core free
     seed: -1                 # noise seed, -1 = random
     imu_topic: /gimbal/imu_a # calibrated IMU A (imu_node), as in the training data

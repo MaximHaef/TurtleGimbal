@@ -9,7 +9,7 @@ Writes src/gimbal_predictor/models/<name>/ (or --out-dir/<name>):
                  deterministic: context (B, d_c) -> residual (B, 1, F, 3)
                  normalization and the N Euler steps (unrolled) are inside the graph; B and M are dynamic
     model.yaml   what the node needs to build the context and the rollout as in training
-    eval_val.txt copied from next to the checkpoint, if it exists
+    eval_val*.txt, replay_weighting_val*.txt   reports copied from next to the checkpoint, if they exist
 
 The exported graph is checked against PyTorch on contexts drawn from the
 training statistics. Rebuild gimbal_predictor afterwards (colcon build), so
@@ -142,9 +142,9 @@ def main(argv=None):
     meta = metadata(args.name, args.checkpoint, ck, cfg, args.num_steps, args.imu_period, deterministic)
     with open(out / 'model.yaml', 'w') as f:
         yaml.safe_dump(meta, f, sort_keys=False)
-    report = Path(args.checkpoint).parent / 'eval_val.txt'
-    if report.exists():
-        shutil.copy(report, out / 'eval_val.txt')
+    for pattern in ('eval_val*.txt', 'replay_weighting_val*.txt'):
+        for report in Path(args.checkpoint).parent.glob(pattern):
+            shutil.copy(report, out / report.name)
     size = (out / 'model.onnx').stat().st_size / 1e6
     kind = 'deterministic' if deterministic else f'flow, N {args.num_steps}'
     print(f'{out}: {ck["model"]} ({kind}), {size:.1f} MB, max |ONNX - PyTorch| {err:.1e} rad/s')

@@ -1,0 +1,122 @@
+gimbal_floor_s4_20261130_1836: 2183 origins, gyro noise at rest [0.00114, 0.00065, 0.00084] rad/s
+tuning p0, p1 (flow eq.8, angular-velocity MSE)
+  p0   0e+00  p1   1e-05  omega MSE 0.003894
+  p0   0e+00  p1   1e-04  omega MSE 0.003707
+  p0   0e+00  p1   1e-03  omega MSE 0.003333
+  p0   1e-04  p1   0e+00  omega MSE 0.003742
+  p0   1e-04  p1   1e-05  omega MSE 0.003710
+  p0   1e-04  p1   1e-04  omega MSE 0.003611
+  p0   1e-04  p1   1e-03  omega MSE 0.003327
+  p0   3e-04  p1   0e+00  omega MSE 0.003612
+  p0   3e-04  p1   1e-05  omega MSE 0.003601
+  p0   3e-04  p1   1e-04  omega MSE 0.003524
+  p0   3e-04  p1   1e-03  omega MSE 0.003317
+  p0   1e-03  p1   0e+00  omega MSE 0.003424
+  p0   1e-03  p1   1e-05  omega MSE 0.003421
+  p0   1e-03  p1   1e-04  omega MSE 0.003388
+  p0   1e-03  p1   1e-03  omega MSE 0.003300
+  p0   3e-03  p1   0e+00  omega MSE 0.003322
+  p0   3e-03  p1   1e-05  omega MSE 0.003321
+  p0   3e-03  p1   1e-04  omega MSE 0.003315
+  p0   3e-03  p1   1e-03  omega MSE 0.003291
+  p0   1e-02  p1   0e+00  omega MSE 0.003297
+  p0   1e-02  p1   1e-05  omega MSE 0.003296
+  p0   1e-02  p1   1e-04  omega MSE 0.003296
+  p0   1e-02  p1   1e-03  omega MSE 0.003296
+  p0   3e-02  p1   0e+00  omega MSE 0.003312
+  p0   3e-02  p1   1e-05  omega MSE 0.003312
+  p0   3e-02  p1   1e-04  omega MSE 0.003312
+  p0   3e-02  p1   1e-03  omega MSE 0.003314
+
+unet flow vs unet deterministic, split val, M 8, N 4, p0 0.003, p1 0.001 (rad/s)^2, RMSE in rad/s
+
+all: RMSE at t + T_a, averaged over the controller ticks of one predictor period
+ period   T_a method             wz       wx       wy   mean ESS
+   50ms  20ms physical       0.0859   0.0123   0.0540   
+   50ms  20ms persistence    0.0634   0.0134   0.0482   
+   50ms  20ms det            0.0423   0.0083   0.0284   
+   50ms  20ms flow mean      0.0387   0.0082   0.0278   
+   50ms  20ms flow eq.8      0.0371   0.0082   0.0272        7.6
+   50ms  20ms det fresh      0.0416   0.0082   0.0272   
+
+   50ms  50ms physical       0.1033   0.0123   0.0519   
+   50ms  50ms persistence    0.1195   0.0174   0.0665   
+   50ms  50ms det            0.0478   0.0088   0.0306   
+   50ms  50ms flow mean      0.0433   0.0088   0.0306   
+   50ms  50ms flow eq.8      0.0431   0.0088   0.0303        7.6
+   50ms  50ms det fresh      0.0469   0.0087   0.0302   
+
+   50ms 100ms physical       0.1086   0.0122   0.0455   
+   50ms 100ms persistence    0.1442   0.0181   0.0762   
+   50ms 100ms det            0.0515   0.0091   0.0334   
+   50ms 100ms flow mean      0.0492   0.0091   0.0328   
+   50ms 100ms flow eq.8      0.0490   0.0091   0.0329        7.6
+   50ms 100ms det fresh      0.0505   0.0091   0.0333   
+
+  100ms  20ms physical       0.0975   0.0123   0.0514   
+  100ms  20ms persistence    0.0670   0.0134   0.0449   
+  100ms  20ms det            0.0462   0.0087   0.0292   
+  100ms  20ms flow mean      0.0424   0.0087   0.0289   
+  100ms  20ms flow eq.8      0.0407   0.0087   0.0280        7.2
+  100ms  20ms det fresh      0.0427   0.0083   0.0270   
+
+  100ms  50ms physical       0.1060   0.0122   0.0488   
+  100ms  50ms persistence    0.1203   0.0171   0.0641   
+  100ms  50ms det            0.0497   0.0090   0.0320   
+  100ms  50ms flow mean      0.0464   0.0090   0.0317   
+  100ms  50ms flow eq.8      0.0459   0.0090   0.0316        7.2
+  100ms  50ms det fresh      0.0469   0.0086   0.0287   
+
+  100ms 100ms physical       0.1088   0.0124   0.0551   
+  100ms 100ms persistence    0.1289   0.0180   0.0815   
+  100ms 100ms det            0.0623   0.0093   0.0426   
+  100ms 100ms flow mean      0.0595   0.0093   0.0429   
+  100ms 100ms flow eq.8      0.0594   0.0094   0.0428        7.2
+  100ms 100ms det fresh      0.0554   0.0092   0.0420   
+
+
+command changes in the horizon: RMSE at t + T_a, averaged over the controller ticks of one predictor period
+ period   T_a method             wz       wx       wy   mean ESS
+   50ms  20ms physical       0.0533   0.0098   0.0227   
+   50ms  20ms persistence    0.0355   0.0099   0.0213   
+   50ms  20ms det            0.0310   0.0068   0.0167   
+   50ms  20ms flow mean      0.0301   0.0067   0.0162   
+   50ms  20ms flow eq.8      0.0295   0.0067   0.0160        7.8
+   50ms  20ms det fresh      0.0302   0.0067   0.0167   
+
+   50ms  50ms physical       0.0582   0.0097   0.0231   
+   50ms  50ms persistence    0.0531   0.0125   0.0285   
+   50ms  50ms det            0.0333   0.0071   0.0177   
+   50ms  50ms flow mean      0.0333   0.0072   0.0169   
+   50ms  50ms flow eq.8      0.0332   0.0072   0.0169        7.8
+   50ms  50ms det fresh      0.0336   0.0070   0.0177   
+
+   50ms 100ms physical       0.0829   0.0103   0.0536   
+   50ms 100ms persistence    0.0614   0.0147   0.0587   
+   50ms 100ms det            0.0507   0.0083   0.0524   
+   50ms 100ms flow mean      0.0492   0.0083   0.0519   
+   50ms 100ms flow eq.8      0.0487   0.0083   0.0518        7.8
+   50ms 100ms det fresh      0.0496   0.0084   0.0522   
+
+  100ms  20ms physical       0.0579   0.0097   0.0233   
+  100ms  20ms persistence    0.0336   0.0096   0.0212   
+  100ms  20ms det            0.0325   0.0071   0.0181   
+  100ms  20ms flow mean      0.0320   0.0071   0.0174   
+  100ms  20ms flow eq.8      0.0313   0.0071   0.0172        7.5
+  100ms  20ms det fresh      0.0303   0.0068   0.0181   
+
+  100ms  50ms physical       0.0716   0.0100   0.0412   
+  100ms  50ms persistence    0.0579   0.0126   0.0454   
+  100ms  50ms det            0.0429   0.0077   0.0391   
+  100ms  50ms flow mean      0.0420   0.0078   0.0386   
+  100ms  50ms flow eq.8      0.0416   0.0078   0.0385        7.5
+  100ms  50ms det fresh      0.0371   0.0074   0.0227   
+
+  100ms 100ms physical       0.1413   0.0118   0.0925   
+  100ms 100ms persistence    0.1165   0.0159   0.0967   
+  100ms 100ms det            0.1108   0.0102   0.0889   
+  100ms 100ms flow mean      0.1084   0.0103   0.0902   
+  100ms 100ms flow eq.8      0.1086   0.0104   0.0900        7.5
+  100ms 100ms det fresh      0.0946   0.0101   0.0885   
+
+runs/unet_m/replay_weighting_val.json

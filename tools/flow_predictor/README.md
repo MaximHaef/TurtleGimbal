@@ -82,7 +82,21 @@ R_hat = fm.sample(contexts, num_samples=M, num_steps=N)
 
 ## Choices left open
 
-H, F, M and N are TBD (ARCHITECTURE.md §5), so every class takes them as arguments. The test uses small placeholder values only. Network sizes are defaults, not tuned: `UNet1D` ≈ 2.4 M and `DiT` ≈ 1.4 M parameters at F = 10, H = 5. Each inference costs M·N network evaluations, so check the Pi 4 inference time (T3) before choosing them.
+H, F, M and N are TBD (ARCHITECTURE.md §5), so every class takes them as arguments. The test uses small placeholder values only. Each inference costs M·N network evaluations, so check the Pi 4 inference time (T3) before choosing them. `train.py --net-args '<JSON>'` sets the network size (keyword arguments of `UNet1D` / `DiT`); it is stored in the checkpoint.
+
+Inference time in ONNX Runtime, laptop (i7-7600U), 1 thread, F = 20, H = 30; the Pi 4 is estimated 5–10× slower (not measured):
+
+| Network | `--net-args` | Parameters | M = 8, N = 4 | M = 32, N = 10 |
+|---|---|---|---|---|
+| U-Net default | `{}` | 2.44 M | 32 ms | 320 ms |
+| U-Net middle (`unet_m`) | `{"base_channels": 16, "channel_mults": [1, 2, 4], "blocks_per_level": 1, "cond_dim": 128, "context_hidden": 128}` | 0.42 M | 8.9 ms | 79 ms |
+| U-Net small (`unet_s`) | `{"base_channels": 16, "channel_mults": [1, 2], "blocks_per_level": 1, "cond_dim": 64, "context_hidden": 128}` | 0.13 M | 4.3 ms | 38 ms |
+| DiT default | `{}` | 1.39 M | 23 ms | 229 ms |
+| DiT small (`dit_s`) | `{"hidden": 64, "depth": 2, "heads": 4, "context_hidden": 128}` | 0.21 M | 5.3 ms | 47 ms |
+
+The deterministic models need one evaluation (U-Net default 2.6 ms, DiT default 1.4 ms).
+
+Results (validation run s4, `replay_weighting.py -M 8 -N 4`, yaw RMSE at t + T_a for period 50 ms / T_a 20 ms): U-Net default 0.036, `unet_m` 0.037, `unet_s` 0.040 (120 epochs; 0.047 after 40), DiT small 0.041, deterministic U-Net default 0.042, physical model 0.086. Reducing M·N from 32·10 to 8·4 costs little (0.034 → 0.036 for the default U-Net); the network size matters more. The small networks need more epochs (`--epochs 120 --patience 15`): at 40 epochs their validation loss was still falling.
 
 ## Test
 

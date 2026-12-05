@@ -3,21 +3,25 @@
 Each folder is one exported network (eq. 7) that the `predictor` node can use. Select it by folder name with the `model` parameter (`gimbal_bringup/config/gimbal.yaml`) or at launch:
 
 ```bash
-ros2 launch gimbal_bringup gimbal.launch.py model:=dit     # a folder name here
+ros2 launch gimbal_bringup gimbal.launch.py model:=unet_s  # a folder name here
 ros2 launch gimbal_bringup gimbal.launch.py model:=none    # physical model only
 ros2 launch gimbal_bringup gimbal.launch.py model:=/home/pi/models/unet_v2   # any folder, by path
 ```
 
 Folders are installed by `colcon build` (`setup.py`), so rebuild `gimbal_predictor` after adding or replacing one. A path (contains `/`) is loaded directly, without rebuilding.
 
-| Folder | Network | Objective | Notes |
-|---|---|---|---|
-| `unet` | U-Net, 2.4 M | flow matching, N = 10 | Lowest validation error; default in `gimbal.yaml` |
-| `dit` | DiT, 1.4 M | flow matching, N = 10 | |
-| `unet_mse` | U-Net | deterministic (MSE) | One candidate (M = 1), for comparison |
-| `dit_mse` | DiT | deterministic (MSE) | One candidate (M = 1), for comparison |
+| Folder | Network | Objective | Yaw RMSE at t + T_a | Laptop, 1 thread | Notes |
+|---|---|---|---|---|---|
+| `unet_m` | U-Net, 0.42 M | flow matching, N = 4 | **0.037** / 0.046 | 8.9 ms (M = 8) | Default in `gimbal.yaml`. Pi 4 estimate 45–90 ms at M = 8: check with `bench_models` |
+| `unet_s` | U-Net, 0.13 M | flow matching, N = 4 | 0.040 / 0.048 | 4.3 ms (M = 8) | Fallback if `unet_m` is too slow on the Pi |
+| `unet_mse` | U-Net, 2.4 M | deterministic (MSE) | 0.042 / 0.050 | 2.6 ms | One candidate (M = 1); safe choice for the Pi |
+| `unet` | U-Net, 2.4 M | flow matching, N = 10 | 0.036 / 0.046 (M = 8, N = 4) | 89 ms (M = 8) | Too slow for the Pi 4 (estimate 0.4–0.9 s); reference |
+| `dit` | DiT, 1.4 M | flow matching, N = 10 | | 59 ms (M = 8) | Too slow for the Pi 4; reference |
+| `dit_mse` | DiT, 1.4 M | deterministic (MSE) | | 1.4 ms | One candidate (M = 1) |
 
-All four: `runs/<name>/best.pt` of 2026-12-05, trained on s1–s3, validated on s4 (`eval_val.txt`), Δt = 10 ms, F = 20, H = 30, L = 15.
+Yaw RMSE in rad/s: offline replay of eq. 8 weighting (`tools/flow_predictor/replay_weighting.py`) on the validation run s4, M = 8, N = 4, for predictor period 50 ms / T_a 20 ms and 100 ms / 50 ms. Physical model alone: 0.086 / 0.106. Each folder has the evaluation and replay reports it was exported with.
+
+All: `runs/<name>/best.pt` of 2026-12-05, trained on s1–s3, validated on s4, Δt = 10 ms, F = 20, H = 30, L = 15. `unet_m` and `unet_s` were trained for up to 120 epochs (`runs/unet_m`, `runs/unet_s_long`); their sizes are in `model.yaml` (`source.net_args`) and in `tools/flow_predictor/README.md`. A small DiT (0.21 M, `runs/dit_s_long`) was not exported: it did not beat `unet_mse` at 100 ms / 50 ms.
 
 ## Folder contents
 
@@ -58,4 +62,23 @@ pip install onnxruntime     # CPU, aarch64 wheels on PyPI
 
 On the laptop, `pip install --user onnx onnxruntime` may upgrade numpy to 2.x, which breaks scipy and ROS Humble. Pin it: `pip install --user onnx onnxruntime "numpy<2"` and check `python3 -c "import numpy; print(numpy.__version__)"` afterwards. onnx needs `ml_dtypes >= 0.5`.
 
-Inference time on the Pi 4 is not measured yet (T3). On the 4-core laptop, U-Net at N = 10: about 20 ms (M = 1) and 300 ms (M = 32) with all cores. Set `inference_threads` so the control loop's core stays free.
+## Benchmark on the gimbal Pi (T3)
+
+`bench_models` times every installed model in ONNX Runtime for several thread counts and M (N is fixed per model; the `per eval` column scales to other N). It needs numpy, onnxruntime and PyYAML only.
+
+**Budget:** a prediction arrives one inference time after t_k and must last until the next one plus T_a. With F·Δt = 200 ms and T_a ≈ 20–50 ms, that is roughly 2 · inference + T_a ≤ 200 ms, so **p95 ≤ ~70 ms** for the configuration in use.
+
+Checklist (gimbal Pi, the user runs it):
+
+1. `pip install onnxruntime`, then `colcon build --packages-select gimbal_interfaces gimbal_predictor` and `source install/setup.bash`. `ros2 run gimbal_predictor bench_models --help` works.
+2. No other gimbal nodes running, cooling as in operation. Quick pass over all models (a few minutes; the big flow models at M = 32 take seconds per call):
+   `ros2 run gimbal_predictor bench_models --samples 1 8 32 --reps 15 --csv ~/bench_all.csv`
+3. On the cores the predictor will get (core 0 left for the control loop):
+   `taskset -c 1-3 ros2 run gimbal_predictor bench_models --threads 1 2 3 --samples 4 8 16 --csv ~/bench_cores.csv`
+4. Sustained load with the configuration you would use, for 5 minutes: e.g.
+   `taskset -c 1-3 ros2 run gimbal_predictor bench_models unet_m --threads 2 --samples 8 --sustain 300`.
+   The median must not creep up, and `throttled=0x0` must stay (temperature below ~80 °C, T8).
+5. Later, repeat step 4 while gimbal_control and vision run, for the real load.
+6. Keep the CSV files and the printed CPU state; the measured values go into ARCHITECTURE.md §5.3 (M, N) and §5.2 (T3).
+
+Laptop reference (i7-7600U, 1 thread): `unet` 18 / 89 / 332 ms at M = 1 / 8 / 32 (N = 10), `unet_mse` 2.6 ms, `dit_mse` 1.4 ms; more sizes in `tools/flow_predictor/README.md`. The Pi 4 is expected 5–10× slower. Set `inference_threads` so the control loop's core stays free.

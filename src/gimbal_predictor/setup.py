@@ -33,6 +33,7 @@ setup(
     entry_points={
         'console_scripts': [
             'predictor_node = gimbal_predictor.predictor_node:main',
+            'bench_models = gimbal_predictor.bench_models:main',
         ],
     },
 )

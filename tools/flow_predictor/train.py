@@ -12,6 +12,7 @@ times, so epochs are comparable. The test runs are only recorded in the checkpoi
 import argparse
 import copy
 import csv
+import json
 import sys
 import time
 from pathlib import Path
@@ -127,6 +128,9 @@ def parser():
     p.add_argument('--lr', type=float, default=3e-4)
     p.add_argument('--weight-decay', type=float, default=1e-4)
     p.add_argument('--dropout', type=float, default=0.0)
+    p.add_argument('--net-args', type=json.loads, default={},
+                   help='JSON of network sizes, e.g. \'{"base_channels": 16, "channel_mults": [1, 2]}\' '
+                        '(UNet1D / DiT keyword arguments; default: their defaults)')
     p.add_argument('--warmup', type=int, default=500, help='steps')
     p.add_argument('--grad-clip', type=float, default=1.0)
     p.add_argument('--ema', type=float, default=0.999)
@@ -152,7 +156,7 @@ def main(argv=None):
     val_set = ResidualDataset(splits['val'], R_BA, cfg, verbose=True)
     print(f'train {len(train_set)} windows, val {len(val_set)} windows, device {device}')
 
-    net_args = {'dropout': args.dropout}
+    net_args = {**args.net_args, 'dropout': args.dropout}
     model = build_model(args.model, cfg.horizon, cfg.context_dim, net_args, args.objective)
     model.set_normalization(train_set.context, train_set.residual)
     print(f'{args.model} ({args.objective}): {sum(p.numel() for p in model.parameters()) / 1e6:.2f} M parameters')

@@ -31,3 +31,13 @@ def test_model_runs(name):
     assert out.shape == ((1 if m.deterministic else 8), m.horizon, 3)
     assert np.all(np.isfinite(out))
     assert np.abs(out).max() < 1.0              # rad/s; standing still needs small residuals
+
+
+def test_bench_models_runs(tmp_path):
+    from gimbal_predictor.bench_models import main
+    out = tmp_path / 'bench.csv'
+    name = list_models(MODELS)[0]
+    assert main([name, '--models-dir', str(MODELS), '--threads', '1', '--samples', '2',
+                 '--reps', '2', '--warmup', '0', '--csv', str(out)]) == 0
+    lines = out.read_text().splitlines()
+    assert lines[0].startswith('model,') and len(lines) == 2
