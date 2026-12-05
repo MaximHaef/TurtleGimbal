@@ -1,0 +1,24 @@
+terrain: lab_floor_chopsticks
+date: 2026-12-05
+battery_start: 14.10          # V, Kobuki /sensors/battery_state (31 %), read from the bag
+battery_end: 14.10            # V (31 %). Low battery (paper runs on 2026-12-01: 16.1 V, 88 %)
+gimbal_mounted: true          # motors POWERED and holding (12 V on, closed loop), as in chopsticks_s1
+seed: 4
+sequence_file: excitation_box07_random_s4.yaml   # make_sequence.py --box 0.7 --seed 4 --rounds 3 --random-duration 55 --random-only
+git_commit: a9776e2           # gimbal Pi ~/TurtleGimbal on branch predictor-onnx-models; local gimbal.yaml: calibration_file set
+imu_rate: 100                 # Hz, report_interval 0.01
+imu_calibration: imu_a_calibration.yaml   # copy in this directory
+dynamic_calibration: false
+operator: Tanya
+slip_surface: bamboo chopsticks laid loose around the start position (not fixed), the wheels drive over them
+notes: >-
+  Random-only sequence, 3 rounds of 5 s rest, 55 s random block, return to start; 171 segments,
+  242 s. Same obstacle condition as chopsticks_s1 / chopsticks_random_s1-s3. All 171 segments
+  played. Clock sync PASS. Odometry: farthest 0.97 m from the start (t = 209 s), end 0.84 m from
+  the start (slip on the chopsticks; commanded path within 0.70 m, ends at the start).
+  IMU A: 24948 samples over 249.5 s; check_bag fails the gap check (max 89 ms). By header stamp:
+  61 gaps > 20 ms, 16 > 30 ms, 5 > 50 ms (largest 89.1, 74.9, 55.5 ms, all around t = 87 s),
+  about 200 samples (0.8 %) missing. Gaps grew over the evening (random_s1 max 23 ms, s2 31,
+  s3 48, s4 89) after IMU A had dropped off the I2C bus once before s2 (wiring re-seated):
+  suspect a loose IMU A connection (i2c-gpio bus 3). Usable, but exclude or interpolate around
+  t = 87 s when the gaps matter. Gimbal motors powered and holding.
