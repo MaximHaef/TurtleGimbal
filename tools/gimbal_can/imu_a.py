@@ -1,23 +1,14 @@
 """Shared helpers for the scripts that use IMU A and the gimbal kinematics (kin_view, imu_stab).
 
-- Makes `gimbal_control` importable: from a copy next to this file (as on the gimbal Pi, where
-  ~/gimbal_can/gimbal_control/ holds kinematics.py, imu.py, imu_calibration.py, __init__.py) or
-  from the repo layout (../../src/gimbal_control).
+- Makes `gimbal_control` importable (pkg_path.py).
 - ImuA: IMU A read directly over I2C with the same reader as imu_node, gyro calibrated and rotated
   into the base frame B with ᴮR_A (ARCHITECTURE.md §5.3).
 - Joint conventions measured on the hardware on 2026-12-04 (kin_view test 1): motor ID per joint
   and the sign from motor degrees to the joint angle (right-hand rule, x forward, y left, z up).
 """
-import os
-import sys
-
 import numpy as np
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-for _p in (os.path.join(HERE, '..', '..', 'src', 'gimbal_control'), HERE):
-    if os.path.isdir(_p):
-        sys.path.insert(0, os.path.abspath(_p))
-
+import pkg_path  # noqa: F401  (makes gimbal_control importable)
 from gimbal_control.kinematics import PITCH, ROLL, YAW, rot_z  # noqa: E402
 
 NODE_OF = {YAW: 1, PITCH: 3, ROLL: 2}   # q index -> motor ID

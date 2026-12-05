@@ -91,3 +91,21 @@ Pure Python, no hardware: eqs. (1), (2) and the joint-rate commands of eq. (10) 
 - Joint offsets and motor directions are the motor driver's job (motor IDs 1 yaw, 2 roll, 3 pitch; see `tools/gimbal_can/README.md`).
 
 Tests: `python3 -m pytest -p no:cacheprovider src/gimbal_control/test/test_kinematics.py` (includes the hand check: yaw 0°, roll 30°, pitch 0°, base 20 °/s about y → yaw +11.55 °/s, roll 0, pitch −23.09 °/s).
+
+## JC2804 motor driver (`jc2804.py`)
+
+The CAN driver for the gimbal motors, moved unchanged from `tools/gimbal_can/gimbal_home.py`
+(verified on the hardware 2026-12-03/04) so that the ROS nodes and the tools share one copy.
+CANable 2.0 with candleLight firmware, socketcan `can0` (`open_bus()`); motor IDs 1 yaw, 2 roll,
+3 pitch. Only the verified commands: closed loop on, absolute position (0.01°), relative 0 = read.
+
+- `send(bus, node, data)` → reported position in motor degrees, or None (no reply or TX queue full
+  after the 12 V was cut: replug the CANable).
+- `read`, `enable_hold` (target preloaded with the current position, so enabling does not jump),
+  `ramp`, `home` (the short way, see `turn_offset`), `turn_offset` / `joint_angle` (a motor can
+  report one turn off after a power cycle), `Abort`.
+- Angles are motor degrees; joint angles in the kinematics' sign convention are
+  `sign · joint_angle(pos)` with the signs yaw +1, pitch −1, roll +1 (`tools/gimbal_can/imu_a.py`).
+
+Tests (simulated bus): `python3 -m pytest -p no:cacheprovider src/gimbal_control/test/test_jc2804.py`.
+Needs `python3-can` on the Pi; the tests use a stand-in when it is missing.

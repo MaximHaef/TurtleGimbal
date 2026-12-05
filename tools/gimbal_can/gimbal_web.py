@@ -16,13 +16,13 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-import can
 import cv2
 import numpy as np
 
 sys.path.append(os.path.expanduser('~/camera_test'))  # fallback; cam_stream.py normally sits next to this file
 from cam_stream import Camera  # noqa: E402
-import gimbal_home as gh        # noqa: E402
+import pkg_path  # noqa: E402,F401  (makes gimbal_control importable)
+from gimbal_control import jc2804 as gh  # noqa: E402
 import tag_track                # noqa: E402
 import imu_stab                 # noqa: E402  (imports gimbal_control via imu_a)
 from imu_a import DEFAULT_CALIBRATION, ImuA  # noqa: E402
@@ -43,12 +43,16 @@ PAGE = """<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Gimbal</title>
 <style>
 body{margin:0;background:#111;color:#ddd;font-family:system-ui,sans-serif}
-main{display:flex;flex-wrap:wrap;gap:16px;padding:16px}
-.view{position:relative;flex:1 1 640px;max-width:1280px;align-self:flex-start}
-.view img{width:100%;display:block;background:#000}
+/* Stream on the left stays put; only the control panel on the right scrolls. */
+main{display:flex;gap:16px;padding:16px;height:100vh;box-sizing:border-box}
+.view{flex:1 1 auto;min-width:0;display:flex;justify-content:center;align-items:flex-start}
+.frame{position:relative;max-width:100%}
+.frame img{display:block;max-width:100%;max-height:calc(100vh - 32px);background:#000}
 .h,.v{position:absolute;background:rgba(0,255,0,.6);pointer-events:none}
 .h{left:0;right:0;top:50%;height:1px}.v{top:0;bottom:0;left:50%;width:1px}
-.panel{flex:0 1 320px}
+.panel{flex:0 0 340px;overflow-y:auto;padding-right:8px}
+@media (max-width:900px){main{flex-direction:column;height:auto}.panel{flex:none;overflow:visible}
+.view{position:sticky;top:0;z-index:1;background:#111}}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 td,th{padding:6px;border-bottom:1px solid #333;text-align:left}td.n{text-align:right}
 button{font-size:16px;padding:10px 16px;margin:6px 6px 0 0;border:0;border-radius:6px;cursor:pointer}
@@ -58,7 +62,7 @@ input{width:60px;font-size:16px}
 pre{background:#000;padding:8px;height:200px;overflow:auto;font-size:12px;white-space:pre-wrap}
 .warn{color:#f6ad55;font-size:13px}
 </style></head><body><main>
-<div class="view"><img src="/stream.mjpg"><div class="h" id="h"></div><div class="v" id="v"></div></div>
+<div class="view"><div class="frame"><img src="/stream.mjpg"><div class="h" id="h"></div><div class="v" id="v"></div></div></div>
 <div class="panel">
 <h3>馬達位置</h3>
 <table><tr><th>軸</th><th>ID</th><th>角度</th></tr>
@@ -86,6 +90,9 @@ pre{background:#000;padding:8px;height:200px;overflow:auto;font-size:12px;white-
 <label><input type="checkbox" id="ax_pitch" style="width:auto"> pitch ±</label><input id="lim_pitch" type="number" min="5" max="45" value="30">°<br>
 <label><input type="checkbox" id="ax_roll" style="width:auto"> roll ±</label><input id="lim_roll" type="number" min="5" max="30" value="20">°<br>
 最快 <input id="srate" type="number" min="5" max="90" value="60"> °/s<br>
+<label><input type="checkbox" id="vision" style="width:auto"> 加上 tag 影像反饋（yaw/pitch，要先「① 校正方向」）</label><br>
+影像增益 <input id="vgain" type="number" min="0.05" max="0.8" step="0.05" value="0.2"><br>
+<label><input type="checkbox" id="hold_only" style="width:auto"> 對照組：馬達全部撐住不動，只記錄（AprilTag 驗證用）</label><br>
 <button id="stab">開始 IMU 穩定</button>
 <p class="warn">停止後馬達會撐在目前位置。緊急停止：斷 12V。</p>
 <label><input type="checkbox" id="cross" checked style="width:auto"> 顯示十字線</label>
@@ -120,10 +127,15 @@ $('stab').onclick=()=>{
   const limits={};for(const n of names)limits[n]=Number($('lim_'+n).value);
   const r=Number($('srate').value);
   const held=names.filter(n=>!axes.includes(n));
+  if($('hold_only').checked){
+    if(!confirm('對照組：三軸都撐在目前位置不動，只記錄 IMU A 和 tag，直到按「停止」。先歸零。'))return;
+    post('/api/stabilize',{axes:axes,limits:limits,max_rate:r,hold_only:true});return;
+  }
+  const vg=$('vision').checked?Number($('vgain').value):0;
   if(!confirm(`會動：${axes.map(n=>n+' ±'+limits[n]+'°').join('、')}，最快 ${r}°/s。
-撐住不動：${held.join('、')||'無'}。
+撐住不動：${held.join('、')||'無'}。${vg?`\\n加上 tag 影像反饋，增益 ${vg}。`:''}
 直到按「停止」。先歸零。確認轉動範圍內沒有手和線？`))return;
-  post('/api/stabilize',{axes:axes,limits:limits,max_rate:r});
+  post('/api/stabilize',{axes:axes,limits:limits,max_rate:r,vision_gain:vg});
 };
 const MODES={homing:'歸零中',calibrating:'校正中',tracking:'追蹤中',stabilizing:'IMU 穩定中'};
 async function poll(){
@@ -167,6 +179,8 @@ class TagCamera(Camera):
         self.want = threading.Event()   # detector asks the reader for the next frame
         self.ready = threading.Event()  # reader has put that frame in self.latest
         self.detect_ms = 0.0
+        self.tag_csv = None     # open file while a stabilisation run logs tags (AprilTag check)
+        self.tag_csv_lock = threading.Lock()
         self.dictionary = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_APRILTAG_36h11)
         self.params = cv2.aruco.DetectorParameters_create()
         super().__init__(device, width, height, rotate)
@@ -201,7 +215,27 @@ class TagCamera(Camera):
                         cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 255), 2)
         self.tag = best
         self.tag_stamp = stamp  # when the frame was read, for the tracker's settle check
-        self.seq += 1
+        with self.tag_csv_lock:
+            if self.tag_csv is not None:
+                row = [f'{stamp:.4f}', str(w), str(h)]
+                if best is None:
+                    row += [''] * 9
+                else:
+                    pts = next(c.reshape(4, 2) for c, i in zip(corners, ids.ravel()) if int(i) == best['id'])
+                    row += [str(best['id'])] + [f'{v:.2f}' for v in pts.ravel()]
+                self.tag_csv.write(','.join(row) + '\n')
+        self.seq += 1           # last: the tracker reads tag/tag_stamp as soon as seq changes
+
+    def log_tags(self, path):
+        """Start (path) or stop (None) writing one row per processed frame: tm = monotonic time
+        the frame was grabbed, image size, id and the 4 corners (px) of the largest tag."""
+        with self.tag_csv_lock:
+            if self.tag_csv is not None:
+                self.tag_csv.close()
+                self.tag_csv = None
+            if path:
+                self.tag_csv = open(path, 'w')
+                self.tag_csv.write('tm,w,h,id,x0,y0,x1,y1,x2,y2,x3,y3\n')
 
     def reopen(self):
         """The USB camera can drop and come back under another /dev/videoN: find it again."""
@@ -272,7 +306,7 @@ class TagCamera(Camera):
 class Gimbal:
     def __init__(self, cam):
         self.cam = cam
-        self.bus = can.Bus(interface='socketcan', channel='can0')
+        self.bus = gh.open_bus()
         self.positions = {1: None, 2: None, 3: None}
         self.log_lines = []
         self.mode = None        # None, 'homing', 'calibrating', 'tracking' or 'stabilizing'
@@ -317,16 +351,31 @@ class Gimbal:
         return self.start('tracking', lambda: tag_track.track(
             self.bus, self.cam, self.log, self.stop, gain=gain, on_pos=self.set_pos))
 
-    def start_stabilize(self, axes, limits, max_rate):
+    def start_stabilize(self, axes, limits, max_rate, hold_only=False, vision_gain=0.0):
         def fn():
+            vision = None
+            if vision_gain > 0 and not hold_only:
+                J = tag_track.load_calibration()
+                if J is None:
+                    raise gh.Abort('image feedback needs the tracking calibration; press ① first')
+                vision = imu_stab.VisionFeedback(self.cam, J, gain=vision_gain,
+                                                 latency=tag_track.CAMERA_LATENCY)
             if self.imu is None:
                 self.log(f'opening IMU A (calibration: {self.imu_calibration or "none"})')
                 self.imu = ImuA(calibration=self.imu_calibration)
                 time.sleep(0.5)
-            csv_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                    time.strftime('stab_%m%d_%H%M%S.csv'))
-            imu_stab.stabilize(self.bus, self.imu, self.log, self.stop, axes=axes, limits=limits,
-                               max_rate=max_rate, on_pos=self.set_pos, csv_path=csv_path)
+            here = os.path.dirname(os.path.abspath(__file__))
+            stamp = time.strftime('%m%d_%H%M%S')
+            csv_path = os.path.join(here, f'{"ref" if hold_only else "stab"}_{stamp}.csv')
+            tag_path = os.path.join(here, f'tags_{stamp}.csv')   # AprilTag check (tag_check.py)
+            self.cam.log_tags(tag_path)
+            try:
+                imu_stab.stabilize(self.bus, self.imu, self.log, self.stop, axes=axes, limits=limits,
+                                   max_rate=max_rate, on_pos=self.set_pos, csv_path=csv_path,
+                                   hold_only=hold_only, vision=vision)
+            finally:
+                self.cam.log_tags(None)
+            self.log(f'tags logged to {tag_path}')
         return self.start('stabilizing', fn)
 
     def log(self, text):
@@ -425,13 +474,17 @@ def make_handler(cam, gimbal):
                     axes = [str(a) for a in body.get('axes', ['yaw'])]
                     limits = {str(k): float(v) for k, v in body.get('limits', {}).items()}
                     max_rate = float(body.get('max_rate', 60))
+                    hold_only = bool(body.get('hold_only', False))
+                    vision_gain = float(body.get('vision_gain', 0) or 0)
                 except (ValueError, TypeError, AttributeError):
                     return self.reply(400, '格式錯誤'.encode(), 'text/plain; charset=utf-8')
                 bad = [a for a in axes if a not in imu_stab.NAMES] +                       [k for k, v in limits.items() if k not in imu_stab.NAMES or not 5 <= v <= imu_stab.MAX_LIMITS[k]]
                 if not axes or bad or not 5 <= max_rate <= 90:
                     return self.reply(400, f'參數錯誤：{bad or axes}（範圍 5 到 yaw 90 / pitch 45 / roll 30，速度 5 到 90）'.encode(),
                                       'text/plain; charset=utf-8')
-                if not gimbal.start_stabilize(axes, limits, max_rate):
+                if vision_gain and not 0.05 <= vision_gain <= 0.8:
+                    return self.reply(400, '影像增益要在 0.05 到 0.8 之間'.encode(), 'text/plain; charset=utf-8')
+                if not gimbal.start_stabilize(axes, limits, max_rate, hold_only, vision_gain):
                     return self.reply(409, f'忙碌中（{gimbal.mode}）'.encode(), 'text/plain; charset=utf-8')
                 self.reply(200, b'{}')
             elif self.path == '/api/stop':
