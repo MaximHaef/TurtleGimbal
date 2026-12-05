@@ -1,0 +1,67 @@
+[0;93m2026-12-05 20:34:43.309414899 [W:onnxruntime:Default, device_discovery.cc:164 DiscoverDevicesForPlatform] GPU device discovery failed: device_discovery.cc:89 ReadFileContents Failed to open file: "/sys/class/drm/card1/device/vendor"[m
+[INFO] [1796474084.759773292] [predictor]: predictor started: period 0.05 s, horizon 20 x 0.01 s, tau_v 0.094 s, tau_omega 0.12 s, model 'unet_m' (unet, flow, N 4, M 8) from /home/user/TurtleGimbal/install/gimbal_predictor/share/gimbal_predictor/models/unet_m
+[WARN] [1796474084.768838147] [predictor]: no current /base_command, skipping prediction
+[WARN] [1796474084.782086796] [predictor]: no context: fewer than 15 commands before t_k, skipping prediction
+[WARN] [1796474085.052066306] [predictor]: inference took 57.6 ms, longer than the predictor period
+[WARN] [1796474092.854859227] [predictor]: inference took 60.9 ms, longer than the predictor period
+[WARN] [1796474093.069742280] [predictor]: no context: newest IMU A sample more than 0.03 s before t_k (IMU stopped, or the Pi clocks are not synced), skipping prediction
+[WARN] [1796474100.897571835] [predictor]: inference took 103.9 ms, longer than the predictor period
+[WARN] [1796474101.004010875] [predictor]: no context: newest IMU A sample more than 0.03 s before t_k (IMU stopped, or the Pi clocks are not synced), skipping prediction
+[WARN] [1796474107.494974405] [predictor]: inference took 103.6 ms, longer than the predictor period
+[WARN] [1796474108.248275942] [predictor]: no context: newest IMU A sample more than 0.03 s before t_k (IMU stopped, or the Pi clocks are not synced), skipping prediction
+[WARN] [1796474112.719609339] [predictor]: inference took 51.7 ms, longer than the predictor period
+[WARN] [1796474113.363051902] [predictor]: no context: newest IMU A sample more than 0.03 s before t_k (IMU stopped, or the Pi clocks are not synced), skipping prediction
+[WARN] [1796474126.234132947] [predictor]: inference took 74.4 ms, longer than the predictor period
+[WARN] [1796474126.323823331] [predictor]: no context: newest IMU A sample more than 0.03 s before t_k (IMU stopped, or the Pi clocks are not synced), skipping prediction
+[WARN] [1796474131.288324377] [predictor]: inference took 115.8 ms, longer than the predictor period
+[WARN] [1796474131.453780653] [predictor]: no context: newest IMU A sample more than 0.03 s before t_k (IMU stopped, or the Pi clocks are not synced), skipping prediction
+[WARN] [1796474136.824490169] [predictor]: inference took 66.7 ms, longer than the predictor period
+[WARN] [1796474142.264141543] [predictor]: inference took 60.6 ms, longer than the predictor period
+[WARN] [1796474143.065284878] [predictor]: no context: newest IMU A sample more than 0.03 s before t_k (IMU stopped, or the Pi clocks are not synced), skipping prediction
+[WARN] [1796474152.785834867] [predictor]: inference took 50.3 ms, longer than the predictor period
+[WARN] [1796474155.204431867] [predictor]: no context: IMU A gap > 0.03 s in the last 30 samples, skipping prediction
+[WARN] [1796474161.102148119] [predictor]: inference took 66.6 ms, longer than the predictor period
+[WARN] [1796474164.483207046] [predictor]: no context: newest IMU A sample more than 0.03 s before t_k (IMU stopped, or the Pi clocks are not synced), skipping prediction
+[WARN] [1796474174.841991097] [predictor]: inference took 53.6 ms, longer than the predictor period
+[WARN] [1796474178.070807465] [predictor]: no context: newest IMU A sample more than 0.03 s before t_k (IMU stopped, or the Pi clocks are not synced), skipping prediction
+[WARN] [1796474179.924690654] [predictor]: inference took 82.7 ms, longer than the predictor period
+[WARN] [1796474183.110206666] [predictor]: no context: newest IMU A sample more than 0.03 s before t_k (IMU stopped, or the Pi clocks are not synced), skipping prediction
+[WARN] [1796474183.540145739] [predictor]: IMU A sample period 12.4 ms, model trained with 10.0 ms
+[WARN] [1796474185.061549079] [predictor]: inference took 73.5 ms, longer than the predictor period
+[WARN] [1796474188.333764453] [predictor]: no context: IMU A gap > 0.03 s in the last 30 samples, skipping prediction
+[WARN] [1796474191.128299402] [predictor]: inference took 52.4 ms, longer than the predictor period
+[WARN] [1796474210.968766271] [predictor]: inference took 50.4 ms, longer than the predictor period
+[WARN] [1796474215.651766010] [predictor]: no context: newest IMU A sample more than 0.03 s before t_k (IMU stopped, or the Pi clocks are not synced), skipping prediction
+[WARN] [1796474216.066129083] [predictor]: inference took 72.5 ms, longer than the predictor period
+[WARN] [1796474245.150447044] [predictor]: inference took 50.5 ms, longer than the predictor period
+[WARN] [1796474250.336691525] [predictor]: inference took 50.4 ms, longer than the predictor period
+[WARN] [1796474264.069304978] [predictor]: inference took 51.7 ms, longer than the predictor period
+[WARN] [1796474267.677918407] [predictor]: no context: newest IMU A sample more than 0.03 s before t_k (IMU stopped, or the Pi clocks are not synced), skipping prediction
+[WARN] [1796474289.835293687] [predictor]: no context: IMU A gap > 0.03 s in the last 30 samples, skipping prediction
+[WARN] [1796474295.237340801] [predictor]: inference took 52.2 ms, longer than the predictor period
+[WARN] [1796474305.272267955] [predictor]: inference took 50.1 ms, longer than the predictor period
+[WARN] [1796474312.400411643] [predictor]: inference took 53.1 ms, longer than the predictor period
+[WARN] [1796474313.394996403] [predictor]: no context: newest IMU A sample more than 0.03 s before t_k (IMU stopped, or the Pi clocks are not synced), skipping prediction
+[WARN] [1796474317.424682867] [predictor]: inference took 139.4 ms, longer than the predictor period
+[WARN] [1796474318.430373475] [predictor]: no context: newest IMU A sample more than 0.03 s before t_k (IMU stopped, or the Pi clocks are not synced), skipping prediction
+[WARN] [1796474322.531261536] [predictor]: inference took 53.4 ms, longer than the predictor period
+[WARN] [1796474335.396279485] [predictor]: inference took 64.2 ms, longer than the predictor period
+[WARN] [1796474336.118085266] [predictor]: no context: newest IMU A sample more than 0.03 s before t_k (IMU stopped, or the Pi clocks are not synced), skipping prediction
+[WARN] [1796474349.839751497] [predictor]: inference took 53.1 ms, longer than the predictor period
+[WARN] [1796474357.096632658] [predictor]: no context: newest IMU A sample more than 0.03 s before t_k (IMU stopped, or the Pi clocks are not synced), skipping prediction
+[WARN] [1796474368.722717367] [predictor]: inference took 50.5 ms, longer than the predictor period
+[WARN] [1796474388.475972362] [predictor]: inference took 56.3 ms, longer than the predictor period
+[WARN] [1796474403.043451403] [predictor]: inference took 50.4 ms, longer than the predictor period
+[WARN] [1796474403.060883937] [predictor]: no context: IMU A gap > 0.03 s in the last 30 samples, skipping prediction
+[WARN] [1796474408.116911895] [predictor]: inference took 93.6 ms, longer than the predictor period
+[WARN] [1796474408.141475514] [predictor]: no context: newest IMU A sample more than 0.03 s before t_k (IMU stopped, or the Pi clocks are not synced), skipping prediction
+[WARN] [1796474422.859290378] [predictor]: inference took 52.5 ms, longer than the predictor period
+[WARN] [1796474425.572469589] [predictor]: IMU A sample period 12.6 ms, model trained with 10.0 ms
+[WARN] [1796474425.690747427] [predictor]: no context: IMU A gap > 0.03 s in the last 30 samples, skipping prediction
+[WARN] [1796474434.824630637] [predictor]: inference took 58.6 ms, longer than the predictor period
+[WARN] [1796474438.256618958] [predictor]: no context: newest IMU A sample more than 0.03 s before t_k (IMU stopped, or the Pi clocks are not synced), skipping prediction
+[WARN] [1796474439.851795108] [predictor]: inference took 70.6 ms, longer than the predictor period
+[WARN] [1796474448.822052234] [predictor]: inference took 61.4 ms, longer than the predictor period
+[WARN] [1796474458.281034065] [predictor]: inference took 96.8 ms, longer than the predictor period
+[WARN] [1796474458.561950789] [predictor]: no context: newest IMU A sample more than 0.03 s before t_k (IMU stopped, or the Pi clocks are not synced), skipping prediction
+The following exception was never retrieved: cannot use Destroyable because destruction was requested

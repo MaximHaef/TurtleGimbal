@@ -1,0 +1,3 @@
+[INFO] [1796474884.821922679] [predictor]: predictor started: period 0.05 s, horizon 20 x 0.01 s, tau_v 0.094 s, tau_omega 0.12 s, model none (physical only, start state from the Kobuki gyro)
+[WARN] [1796474884.830300977] [predictor]: no current /base_command, skipping prediction
+[WARN] [1796474884.850353110] [predictor]: no /odom sample within 0.1 s before the command, skipping prediction
