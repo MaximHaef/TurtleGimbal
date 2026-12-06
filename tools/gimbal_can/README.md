@@ -120,11 +120,15 @@ taken on 2026-12-04 is identical to that file.
 | `jc_read.py` | no | Reads position, velocity and current of IDs 1-3 (relative 0°). |
 | `jc_first_move.py [id]` | yes | One motor: closed loop, +5°, -5°. Stops if it moves > 20°. |
 | `jc_direction.py` | yes | Each motor in turn +30°, hold, back. Used to find the axis order and directions. |
-| `gimbal_home.py` | yes | Homing: enables each motor where it is (target preloaded, so no jump) and ramps it to 0° at `--speed` °/s, roll → pitch → yaw. `--dry-run` only reads. |
+| `gimbal_home.py` | yes | Homing from the command line: enables each motor where it is (target preloaded, so no jump) and ramps it to 0° at `--speed` °/s, roll → pitch → yaw. `--dry-run` only reads. The CAN driver itself is `src/gimbal_control/gimbal_control/jc2804.py` (shared with the ROS package). |
+| `pkg_path.py` | no | Makes `gimbal_control` importable from the tools without building it: a copy next to the scripts (on the Pi: `~/gimbal_can/gimbal_control/`) or `../../src/gimbal_control`. |
 | `cam_stream.py` | no | MJPEG camera stream in the browser (port 8080). |
-| `tag_track.py` | yes | AprilTag calibration and tracking (library, used by the web page). |
-| `gimbal_web.py` | yes (buttons) | Web page on port 8080: camera stream with AprilTag overlay, motor positions, Pi temperature, buttons for home / calibrate / track / stop. |
-| `sim_track.py` | no | Offline test of `tag_track` with a simulated gimbal and camera (lag, slow pitch, 0.1 s image latency). |
+| `tag_track.py` | yes | AprilTag calibration and smooth tracking (library, used by the web page). |
+| `gimbal_web.py` | yes (buttons) | Web page on port 8080: camera stream with AprilTag overlay (fixed on the left; only the control panel on the right scrolls), motor positions, Pi temperature, buttons for home / calibrate / track / IMU stabilisation (+ image feedback, reference run) / stop. |
+| `sim_track.py` | no | Offline test of `tag_track` with a simulated gimbal and camera (lag, slow pitch, 0.1 s image latency); also checks that tracking moves smoothly. |
+| `imu_a.py`, `imu_stab.py` | yes (`imu_stab`) | IMU A reader and the IMU stabilisation loop with optional image feedback (see below). |
+| `tag_check.py` | no | Offline: independent check of the stabilisation with an AprilTag (reference run + stabilisation run, see below). |
+| `sim_vision.py` | no | Offline test of IMU stabilisation + image feedback (gyro drift, camera translation, 15 fps, 0.1 s latency). |
 | `kin_view.py` | no | Read-only web page on port 8081: encoder angles + IMU A through the gimbal kinematics (`src/gimbal_control/gimbal_control/kinematics.py`). See below. |
 
 ## Use (on the gimbal Pi)
@@ -174,15 +178,18 @@ Tag: family tag36h11, ID 0, about 10 cm, printed at 100 %. Detection uses OpenCV
    shift per degree measured with the encoder gives J (2x2 px/deg, rows dx dy, columns yaw pitch),
    saved to `~/gimbal_can/track_calib.json`. Aborts if a motor moved < 2°, the tag was lost, or
    det(J) is too small. Expected J is about ±20 px/deg on the diagonal at 960x540.
-3. **Track**: each new frame with the tag moves yaw/pitch by `clip(-gain · J⁻¹ · [dx, dy], ±3°)`.
-   Deadband 12 px; only frames taken ≥ 0.12 s after the last move are used (acting on older
-   frames overshot); limits yaw ±90°, pitch ±45°; roll is only held; tag lost → hold. Default
-   gain 0.4.
+3. **Track**: a loop every 20 ms. Each new frame with the tag gives a goal: the yaw/pitch where
+   the tag would be centred, `q(frame time) − J⁻¹ · [dx, dy]`, with q(frame time) the encoder
+   angles when the frame was taken (frame grab time − 0.05 s), so camera lag does not make it
+   overshoot. The targets move towards the goal at `gain·10 · (goal − target)` per second
+   (gain 0.4 → time constant 0.25 s), at most 60 °/s and 400 °/s², and are sent every 20 ms.
+   Deadband 12 px; limits yaw ±90°, pitch ±45°; roll is only held; tag lost → slow down and hold.
 
-The first hardware run oscillated because pitch had not reached the commanded +5° during
-calibration (J underestimated 8 vs ~22 px/deg) and frames lagged. Fixed (encoder-based J,
-low-latency frame grabbing, settle time) and checked in `sim_track.py`; **re-calibration and a
-new hardware test are still to do.**
+History: the first hardware run oscillated (pitch had not reached +5° during calibration, frames
+lagged); then the tracker jumped the target once per frame and waited 0.12 s for the motor, which
+moved in jerks at about 5 Hz. The smooth version above was confirmed on the hardware on
+2026-12-05. A re-calibration that day gave yaw +21.8 px/°, pitch −11.4 px/° (the earlier 4.8 px/°
+for pitch was suspicious).
 
 ```bash
 python3 sim_track.py                     # offline, no CAN traffic or motion; prints SIM OK
@@ -296,6 +303,60 @@ Pitch, roll and all three, 2026-12-04, after the mounting correction (slow tilts
 For the three-axis run, "camera vs base" is the 3-D rotation angle from the start pose (base
 orientation integrated from ω_G, camera = base · ᴳR_C(q)). No limit or rate cap was hit; the camera
 ended 0.07° from its start orientation.
+
+### Independent check with an AprilTag (`tag_check.py`)
+
+The numbers above compute the camera orientation from IMU A + encoders, so an error in the model
+would not show. Here the camera measures: a tag fixed in the room moves in the image when the
+camera rotates. No camera intrinsics are needed:
+
+1. **Reference run** (tick "對照組" on the web page): all joints held, so camera = base. Turn, tilt
+   forward/back and tilt sideways. A 3x3 map from camera rotation (IMU A) to tag image features
+   [cx, cy, angle] is fitted.
+2. **Stabilisation run**: the camera rotation measured from the tag is compared with the base
+   rotation and the IMU A + encoder estimate.
+
+Every run writes `stab_` / `ref_MMDD_HHMMSS.csv` and `tags_MMDD_HHMMSS.csv` (tag corners per frame,
+same monotonic clock `tm`). `python3 tag_check.py ref.csv tags_ref.csv stab.csv tags_stab.csv`.
+
+Result 2026-12-05, tag at about 1.1 m (fit R² 0.95–0.996):
+
+| | Base | Camera from the tag | Camera from IMU A + encoders |
+|---|---|---|---|
+| 3-D rotation rms | 16.9° | 3.1° (−82 %) | 0.54° (−97 %) |
+| yaw | 15.9° | 1.7° (−89 %) | 0.4° |
+| pitch | 5.4° | 2.2° (−60 %) | 0.3° |
+
+Most of the gap correlates with the base yaw angle: the camera sits about 10 cm from the Kobuki's
+turning centre, so turning the base translates the camera, and at 1.1 m 1 cm looks like 0.5°. The
+IMU feedforward cannot see translation; the image feedback below handles it. (A tag at ≥ 3 m would
+separate rotation from translation, but the application works at about 1 m.)
+
+### IMU + image feedback
+
+Tick "加上 tag 影像反饋" in the "IMU 穩定" section (needs the tracking calibration). On top of the
+IMU feedforward, yaw and pitch get `gain·10 · (d − correction applied since the frame)` deg/s,
+with `d = −J_joint⁻¹ · [dx, dy]` the correction that would centre the tag (J from the tracking
+calibration, times the joint signs). Subtracting what was already applied since the frame was
+taken (looked up at frame time − 0.05 s) keeps the 0.1 s camera lag from causing overshoot.
+Deadband 12 px, at most 30 °/s. "影像增益" 0.2 → time constant 0.5 s; higher is faster but can
+oscillate because of the camera lag. The CSV then also has fb_yaw, fb_pitch, tag_dx, tag_dy.
+
+It fixes what the IMU cannot see (gyro drift, camera translation, slow errors) and keeps the tag
+centred; it cannot remove fast shake (15 fps, 0.1 s latency): that is the prediction's job.
+`sim_vision.py` (offline): mean tag offset 161 px → 10 px (gain 0.2), shake unchanged.
+
+Hardware, 2026-12-05, tag at about 1.1 m, three axes, base turned and tilted by hand:
+
+| | IMU only | IMU + image (gain 0.2) |
+|---|---|---|
+| Base motion | rms 8.9°, max 18.8° | rms 11.6°, max 30.7° |
+| Tag mean position | 83 px left of centre | centred (dx −5, dy +3 px) |
+| Tag shake (std) dx / dy | 74 / 33 px | 39 / 21 px |
+| Over time | 67 → 140 → 230 px (drifts away) | back to 8 px in the last 6 s |
+
+The two runs had different hand motions, so this is a rough comparison. The largest offset with
+image feedback (65 px) was while yaw sat at its ±45° limit.
 
 ## Safety rules used
 
