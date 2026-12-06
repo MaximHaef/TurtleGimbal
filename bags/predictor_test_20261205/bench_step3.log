@@ -1,0 +1,38 @@
+== step 3 start 18:33:31 temp 56C
+4 CPUs, models from /home/user/TurtleGimbal/install/gimbal_predictor/share/gimbal_predictor/models; before: temp 57.0 C, 1800 MHz
+model          kind          thr   M   N   median      p95      max  per eval  (ms)
+unet_m         flow            2   8   4     29.9     30.0     30.0      0.93
+after: temp 59.4 C, 1800 MHz
+
+sustained: unet_m, 2 threads, M 8, 300 s
+  median    30.3 ms  max    36.6 ms  (temp 64.3 C, 1800 MHz)
+  median    30.3 ms  max    32.6 ms  (temp 64.8 C, 1800 MHz)
+  median    30.4 ms  max    47.4 ms  (temp 66.2 C, 1800 MHz)
+  median    30.3 ms  max    32.0 ms  (temp 67.2 C, 1800 MHz)
+  median    30.3 ms  max    32.6 ms  (temp 67.7 C, 1800 MHz)
+  median    30.3 ms  max    44.1 ms  (temp 68.2 C, 1800 MHz)
+  median    30.3 ms  max    32.6 ms  (temp 67.2 C, 1800 MHz)
+  median    30.3 ms  max    30.9 ms  (temp 69.1 C, 1800 MHz)
+  median    30.3 ms  max    38.6 ms  (temp 69.6 C, 1800 MHz)
+  median    30.3 ms  max    33.4 ms  (temp 69.6 C, 1800 MHz)
+  median    30.3 ms  max    30.8 ms  (temp 69.6 C, 1800 MHz)
+  median    30.3 ms  max    43.1 ms  (temp 71.1 C, 1800 MHz)
+  median    30.3 ms  max    32.1 ms  (temp 70.1 C, 1800 MHz)
+  median    30.3 ms  max    30.6 ms  (temp 70.1 C, 1800 MHz)
+  median    30.3 ms  max    44.4 ms  (temp 71.1 C, 1800 MHz)
+  median    30.3 ms  max    34.4 ms  (temp 70.6 C, 1800 MHz)
+  median    30.3 ms  max    30.9 ms  (temp 71.1 C, 1800 MHz)
+  median    30.3 ms  max    30.9 ms  (temp 71.1 C, 1800 MHz)
+  median    30.3 ms  max    45.5 ms  (temp 70.6 C, 1800 MHz)
+  median    30.3 ms  max    33.6 ms  (temp 70.1 C, 1800 MHz)
+  median    30.3 ms  max    30.8 ms  (temp 70.1 C, 1800 MHz)
+  median    30.3 ms  max    40.8 ms  (temp 72.1 C, 1800 MHz)
+  median    30.3 ms  max    30.9 ms  (temp 71.6 C, 1800 MHz)
+  median    30.3 ms  max    30.9 ms  (temp 71.1 C, 1800 MHz)
+  median    30.3 ms  max    48.0 ms  (temp 73.0 C, 1800 MHz)
+  median    30.3 ms  max    32.0 ms  (temp 71.6 C, 1800 MHz)
+  median    30.3 ms  max    31.0 ms  (temp 72.5 C, 1800 MHz)
+  median    30.3 ms  max    42.7 ms  (temp 72.5 C, 1800 MHz)
+  median    30.4 ms  max    32.6 ms  (temp 71.1 C, 1800 MHz)
+  median    30.4 ms  max    31.1 ms  (temp 71.6 C, 1800 MHz)
+== step 3 done 18:38:36

@@ -1,0 +1,27 @@
+== step 2 start 18:32:36 temp 59C
+4 CPUs, models from /home/user/TurtleGimbal/install/gimbal_predictor/share/gimbal_predictor/models; before: temp 59.9 C, 1800 MHz
+model          kind          thr   M   N   median      p95      max  per eval  (ms)
+unet_m         flow            1   4   4     21.0     21.1     21.2      1.31
+unet_m         flow            1   8   4     36.0     36.2     36.2      1.13
+unet_m         flow            1  16   4     65.9     66.0     66.0      1.03
+unet_m         flow            2   4   4     18.7     19.8     20.6      1.17
+unet_m         flow            2   8   4     30.7     31.1     35.6      0.96
+unet_m         flow            2  16   4     54.5     54.7     55.1      0.85
+unet_m         flow            3   4   4     18.8     18.9     19.5      1.17
+unet_m         flow            3   8   4     30.2     30.3     30.3      0.94
+unet_m         flow            3  16   4     53.0     53.3     53.4      0.83
+unet_s         flow            1   4   4     11.1     11.2     11.2      0.70
+unet_s         flow            1   8   4     18.4     18.5     18.8      0.57
+unet_s         flow            1  16   4     32.8     32.9     33.1      0.51
+unet_s         flow            2   4   4     12.4     14.4     15.6      0.78
+unet_s         flow            2   8   4     19.0     20.9     24.0      0.59
+unet_s         flow            2  16   4     29.4     29.6     31.7      0.46
+unet_s         flow            3   4   4     10.8     10.9     10.9      0.67
+unet_s         flow            3   8   4     16.9     17.0     17.0      0.53
+unet_s         flow            3  16   4     29.1     29.3     29.8      0.45
+unet_mse       deterministic   1   1   1      9.8      9.9      9.9      9.83
+unet_mse       deterministic   2   1   1      8.5      8.6      8.7      8.53
+unet_mse       deterministic   3   1   1      8.3      8.4      8.5      8.31
+after: temp 66.7 C, 1800 MHz
+wrote /home/user/bench_cores.csv
+== step 2 done 18:33:01

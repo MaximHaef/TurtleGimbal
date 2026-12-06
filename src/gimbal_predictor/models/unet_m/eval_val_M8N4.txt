@@ -1,0 +1,68 @@
+gimbal_floor_s4_20261130_1836: 21825 windows, dropped: 398 outside the sequence
+unet (flow) epoch 92, split val, M 8, N 4
+
+all, 2183 windows
+                               wx       wy       wz   (rad/s)
+RMSE      10 ms network       0.0077   0.0230   0.0257
+RMSE      10 ms physical      0.0126   0.0451   0.0469
+RMSE      10 ms persistence   0.0128   0.0368   0.0466
+RMSE      50 ms network       0.0084   0.0303   0.0416
+RMSE      50 ms physical      0.0119   0.0530   0.0974
+RMSE      50 ms persistence   0.0174   0.0731   0.1074
+RMSE     100 ms network       0.0092   0.0298   0.0473
+RMSE     100 ms physical      0.0121   0.0453   0.1117
+RMSE     100 ms persistence   0.0188   0.0767   0.1581
+RMSE     150 ms network       0.0089   0.0371   0.0571
+RMSE     150 ms physical      0.0122   0.0492   0.1036
+RMSE     150 ms persistence   0.0168   0.0796   0.1351
+RMSE     200 ms network       0.0095   0.0390   0.1035
+RMSE     200 ms physical      0.0121   0.0470   0.1408
+RMSE     200 ms persistence   0.0143   0.0790   0.1796
+CRPS, horizon mean         0.0043   0.0127   0.0201
+coverage of 50 %             0.28     0.29     0.31
+coverage of 90 %             0.55     0.56     0.59
+
+command constant in the horizon, 1890 windows
+                               wx       wy       wz   (rad/s)
+RMSE      10 ms network       0.0078   0.0239   0.0264
+RMSE      10 ms physical      0.0129   0.0476   0.0490
+RMSE      10 ms persistence   0.0133   0.0386   0.0487
+RMSE      50 ms network       0.0086   0.0319   0.0430
+RMSE      50 ms physical      0.0121   0.0563   0.1023
+RMSE      50 ms persistence   0.0178   0.0776   0.1133
+RMSE     100 ms network       0.0095   0.0312   0.0492
+RMSE     100 ms physical      0.0124   0.0479   0.1174
+RMSE     100 ms persistence   0.0194   0.0814   0.1688
+RMSE     150 ms network       0.0088   0.0279   0.0457
+RMSE     150 ms physical      0.0123   0.0440   0.0983
+RMSE     150 ms persistence   0.0172   0.0801   0.1382
+RMSE     200 ms network       0.0091   0.0283   0.0500
+RMSE     200 ms physical      0.0118   0.0393   0.0945
+RMSE     200 ms persistence   0.0144   0.0781   0.1624
+CRPS, horizon mean         0.0043   0.0117   0.0186
+coverage of 50 %             0.29     0.29     0.32
+coverage of 90 %             0.56     0.57     0.60
+
+command changes in the horizon, 293 windows
+                               wx       wy       wz   (rad/s)
+RMSE      10 ms network       0.0067   0.0154   0.0204
+RMSE      10 ms physical      0.0100   0.0226   0.0298
+RMSE      10 ms persistence   0.0098   0.0214   0.0295
+RMSE      50 ms network       0.0066   0.0170   0.0306
+RMSE      50 ms physical      0.0100   0.0223   0.0568
+RMSE      50 ms persistence   0.0139   0.0313   0.0556
+RMSE     100 ms network       0.0075   0.0175   0.0329
+RMSE     100 ms physical      0.0096   0.0219   0.0645
+RMSE     100 ms persistence   0.0149   0.0340   0.0498
+RMSE     150 ms network       0.0097   0.0723   0.1039
+RMSE     150 ms physical      0.0116   0.0743   0.1329
+RMSE     150 ms persistence   0.0134   0.0767   0.1129
+RMSE     200 ms network       0.0117   0.0787   0.2522
+RMSE     200 ms physical      0.0139   0.0809   0.3002
+RMSE     200 ms persistence   0.0137   0.0847   0.2651
+CRPS, horizon mean         0.0043   0.0193   0.0295
+coverage of 50 %             0.26     0.26     0.27
+coverage of 90 %             0.53     0.51     0.52
+
+ideal coverage with M = 8: 50 % -> 0.39, 90 % -> 0.70
+runs/unet_m/metrics_val.json

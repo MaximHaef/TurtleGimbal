@@ -1,0 +1,13 @@
+[0;93m2026-12-05 20:43:48.140676758 [W:onnxruntime:Default, device_discovery.cc:164 DiscoverDevicesForPlatform] GPU device discovery failed: device_discovery.cc:89 ReadFileContents Failed to open file: "/sys/class/drm/card1/device/vendor"[m
+[INFO] [1796474629.025587488] [predictor]: predictor started: period 0.05 s, horizon 20 x 0.01 s, tau_v 0.094 s, tau_omega 0.12 s, model 'unet_s' (unet, flow, N 4, M 8) from /home/user/TurtleGimbal/install/gimbal_predictor/share/gimbal_predictor/models/unet_s
+[WARN] [1796474629.033383247] [predictor]: no current /base_command, skipping prediction
+[WARN] [1796474629.049795329] [predictor]: no context: fewer than 15 commands before t_k, skipping prediction
+[WARN] [1796474635.826494292] [predictor]: inference took 61.1 ms, longer than the predictor period
+[WARN] [1796474635.921186316] [predictor]: no context: newest IMU A sample more than 0.03 s before t_k (IMU stopped, or the Pi clocks are not synced), skipping prediction
+[WARN] [1796474646.510027938] [predictor]: inference took 54.9 ms, longer than the predictor period
+[WARN] [1796474646.806462000] [predictor]: no context: newest IMU A sample more than 0.03 s before t_k (IMU stopped, or the Pi clocks are not synced), skipping prediction
+[WARN] [1796474753.665035500] [predictor]: inference took 52.6 ms, longer than the predictor period
+[WARN] [1796474753.780898404] [predictor]: no context: newest IMU A sample more than 0.03 s before t_k (IMU stopped, or the Pi clocks are not synced), skipping prediction
+[WARN] [1796474763.218015697] [predictor]: inference took 57.5 ms, longer than the predictor period
+[WARN] [1796474763.243055143] [predictor]: no context: newest IMU A sample more than 0.03 s before t_k (IMU stopped, or the Pi clocks are not synced), skipping prediction
+The following exception was never retrieved: cannot use Destroyable because destruction was requested

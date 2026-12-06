@@ -1,0 +1,48 @@
+[0;93m2026-12-05 20:41:08.098489957 [W:onnxruntime:Default, device_discovery.cc:164 DiscoverDevicesForPlatform] GPU device discovery failed: device_discovery.cc:89 ReadFileContents Failed to open file: "/sys/class/drm/card1/device/vendor"[m
+[INFO] [1796474469.264244981] [predictor]: predictor started: period 0.05 s, horizon 20 x 0.01 s, tau_v 0.094 s, tau_omega 0.12 s, model 'unet_m' (unet, flow, N 4, M 8) from /home/user/TurtleGimbal/install/gimbal_predictor/share/gimbal_predictor/models/unet_m
+[WARN] [1796474469.272173863] [predictor]: no current /base_command, skipping prediction
+[WARN] [1796474469.289807689] [predictor]: no context: fewer than 15 commands before t_k, skipping prediction
+[WARN] [1796474473.954828587] [predictor]: inference took 61.4 ms, longer than the predictor period
+[WARN] [1796474475.663765645] [predictor]: no context: newest IMU A sample more than 0.03 s before t_k (IMU stopped, or the Pi clocks are not synced), skipping prediction
+[WARN] [1796474479.018806914] [predictor]: inference took 79.5 ms, longer than the predictor period
+[WARN] [1796474484.458352973] [predictor]: inference took 53.7 ms, longer than the predictor period
+[WARN] [1796474489.556922886] [predictor]: inference took 53.5 ms, longer than the predictor period
+[WARN] [1796474495.303993241] [predictor]: inference took 50.1 ms, longer than the predictor period
+[WARN] [1796474505.864956143] [predictor]: inference took 51.1 ms, longer than the predictor period
+[WARN] [1796474509.367320318] [predictor]: no context: IMU A gap > 0.03 s in the last 30 samples, skipping prediction
+[WARN] [1796474510.869368703] [predictor]: inference took 61.1 ms, longer than the predictor period
+[WARN] [1796474516.426106696] [predictor]: inference took 50.4 ms, longer than the predictor period
+[WARN] [1796474521.779624120] [predictor]: inference took 51.1 ms, longer than the predictor period
+[WARN] [1796474529.307242904] [predictor]: inference took 51.8 ms, longer than the predictor period
+[WARN] [1796474535.107048640] [predictor]: inference took 53.6 ms, longer than the predictor period
+[WARN] [1796474540.752171447] [predictor]: inference took 54.5 ms, longer than the predictor period
+[WARN] [1796474546.653813818] [predictor]: inference took 50.2 ms, longer than the predictor period
+[WARN] [1796474553.095987060] [predictor]: inference took 52.1 ms, longer than the predictor period
+[WARN] [1796474560.136891723] [predictor]: inference took 50.6 ms, longer than the predictor period
+[WARN] [1796474569.307334973] [predictor]: inference took 51.6 ms, longer than the predictor period
+[WARN] [1796474581.433776586] [predictor]: inference took 50.1 ms, longer than the predictor period
+[WARN] [1796474588.951751909] [predictor]: inference took 51.3 ms, longer than the predictor period
+[WARN] [1796474595.874781788] [predictor]: inference took 50.2 ms, longer than the predictor period
+[WARN] [1796474601.454002328] [predictor]: inference took 50.1 ms, longer than the predictor period
+[WARN] [1796474607.925964765] [predictor]: inference took 149.1 ms, longer than the predictor period
+[WARN] [1796474615.134382884] [predictor]: inference took 53.2 ms, longer than the predictor period
+[WARN] [1796474620.183312491] [predictor]: inference took 83.4 ms, longer than the predictor period
+[WARN] [1796474620.724431074] [predictor]: no context: IMU A gap > 0.03 s in the last 30 samples, skipping prediction
+Traceback (most recent call last):
+  File "/home/user/TurtleGimbal/install/gimbal_predictor/lib/gimbal_predictor/predictor_node", line 33, in <module>
+    sys.exit(load_entry_point('gimbal-predictor==0.0.0', 'console_scripts', 'predictor_node')())
+  File "/home/user/TurtleGimbal/install/gimbal_predictor/lib/python3.10/site-packages/gimbal_predictor/predictor_node.py", line 282, in main
+    executor.spin()
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 323, in spin
+    self.spin_once()
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 867, in spin_once
+    self._spin_once_impl(timeout_sec)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 848, in _spin_once_impl
+    handler, entity, node = self.wait_for_ready_callbacks(
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 784, in wait_for_ready_callbacks
+    return next(self._cb_iter)
+  File "/opt/ros/humble/local/lib/python3.10/dist-packages/rclpy/executors.py", line 657, in _wait_for_ready_callbacks
+    wait_set = _rclpy.WaitSet(
+rclpy._rclpy_pybind11.RCLError: failed to initialize wait set: the given context is not valid, either rcl_init() was not called or rcl_shutdown() was called., at ./src/rcl/wait.c:130
+The following exception was never retrieved: cannot use Destroyable because destruction was requested
+[ros2run]: Process exited with failure 1
