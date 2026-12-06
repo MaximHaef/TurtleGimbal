@@ -3,7 +3,6 @@ install/
 log/
 __pycache__/
 tools/sysid/sysid*
-bags/
 data/
 runs/
 gimbal_datasheet/

@@ -1,0 +1,17 @@
+stdin is not a terminal device. Keyboard handling disabled.[INFO] [1796474779.083923505] [rosbag2_recorder]: Press SPACE for pausing/resuming
+[INFO] [1796474779.093357150] [rosbag2_recorder]: Listening for topics...
+[INFO] [1796474779.093416178] [rosbag2_recorder]: Event publisher thread: Starting
+[INFO] [1796474779.109373484] [rosbag2_recorder]: Subscribed to topic '/sensors/imu_data'
+[INFO] [1796474779.117353970] [rosbag2_recorder]: Subscribed to topic '/rosout'
+[INFO] [1796474779.129966485] [rosbag2_recorder]: Subscribed to topic '/odom'
+[INFO] [1796474779.136805934] [rosbag2_recorder]: Subscribed to topic '/base_command'
+[INFO] [1796474779.137297658] [rosbag2_recorder]: Recording...
+[INFO] [1796474780.804399383] [rosbag2_recorder]: Subscribed to topic '/gimbal/imu_a'
+[INFO] [1796474780.815191552] [rosbag2_recorder]: Subscribed to topic '/gimbal/imu_a/raw'
+[INFO] [1796474780.827021848] [rosbag2_recorder]: Subscribed to topic '/gimbal/physical_prediction'
+[INFO] [1796474780.838716923] [rosbag2_recorder]: Subscribed to topic '/gimbal/prediction'
+[INFO] [1796474792.103568084] [rosbag2_recorder]: Subscribed to topic '/cmd_vel'
+[INFO] [1796474792.103999707] [rosbag2_recorder]: All requested topics are subscribed. Stopping discovery...
+[INFO] [1796474877.553850167] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1796474877.574718023] [rosbag2_recorder]: Event publisher thread: Exiting
+[INFO] [1796474877.575366453] [rosbag2_recorder]: Recording stopped

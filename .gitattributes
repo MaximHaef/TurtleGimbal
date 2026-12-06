@@ -1,0 +1,1 @@
+bags/**/*.mcap filter=lfs diff=lfs merge=lfs -text
