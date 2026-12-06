@@ -1,0 +1,20 @@
+bag /home/user/bags/chopsticks_random_s1_20261205_1923, sequence /home/user/sequences/excitation_box07_random_s1.yaml
+[PASS] topics                      all present
+[PASS] segments                    168/168 segments played, worst duration error 0.005 s
+[PASS] /base_command               50.0 Hz (expected 50), max gap 22 ms
+[PASS] /cmd_vel                    20.0 Hz (expected 20), max gap 55 ms
+[PASS] /gimbal/imu_a               100.0 Hz (expected 100), max gap 22 ms
+[PASS] /gimbal/imu_a/raw           100.0 Hz (expected 100), max gap 22 ms
+[PASS] /odom                       50.0 Hz, max gap 21 ms
+[PASS] /sensors/imu_data           50.0 Hz, max gap 22 ms
+[PASS] /debug/raw_control_command  50.0 Hz, max gap 25 ms
+[PASS] IMU A accel                 present
+[PASS] clock sync                  robot Pi stamps vs IMU A stamps: -0.0 ms incl. network latency
+[PASS] relay saturation            none
+[PASS] firmware speed              max 0.301 m/s, 0 samples above 0.630 m/s
+[PASS] first rest IMU A gyro       bias [+0.0001, -0.0001, +0.0000] rad/s, std [0.0000, 0.0000, 0.0000] rad/s, 380 samples
+[INFO] first rest Kobuki gyro      bias z +0.0000 rad/s, std 0.0000 rad/s
+[PASS] last rest IMU A gyro        bias [+0.0001, -0.0001, +0.0000] rad/s, std [0.0008, 0.0007, 0.0005] rad/s, 379 samples
+[INFO] last rest Kobuki gyro       bias z +0.0000 rad/s, std 0.0000 rad/s
+[PASS] meta                        terrain lab_floor_chopsticks, battery 14.1 -> 14.1, IMU A calibration imu_a_calibration.yaml, BNO dynamic calibration off
+PASS

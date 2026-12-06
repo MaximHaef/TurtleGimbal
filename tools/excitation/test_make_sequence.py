@@ -130,3 +130,14 @@ def test_validate_catches_problems():
     assert any('box' in p for p in ms.validate([(1.0, 0, 0), (10.0, 0.2, 0), (1.0, 0, 0)], 1.0))
     assert any('rests' in p for p in ms.validate([(1.0, 0.1, 0)], 1.0))
     assert any('wheel' in p for p in ms.validate([(1.0, 0, 0), (1.0, 0.6, 1.0), (1.0, 0, 0)], 10.0))
+
+
+def test_random_only():
+    segments, blocks, b, _ = ms.generate(box=0.7, seed=1, rounds=3, random_only=True)
+    assert ms.validate(segments, 0.7) == []
+    labels = [label for _, label in blocks]
+    assert not any('straight' in l or 'sysid' in l or 'ramps' in l for l in labels)
+    assert sum('random' in l for l in labels) == 3
+    assert abs(b.pose[0]) < 0.05 and abs(b.pose[1]) < 0.05
+    again = ms.generate(box=0.7, seed=1, rounds=3, random_only=True)[0]
+    assert again == segments

@@ -1,0 +1,22 @@
+terrain: lab_floor_chopsticks
+date: 2026-12-05
+battery_start: 14.10          # V, Kobuki /sensors/battery_state (31 %), read from the bag
+battery_end: 14.10            # V (31 %). Low battery (paper runs on 2026-12-01: 16.1 V, 88 %)
+gimbal_mounted: true          # motors POWERED and holding (12 V on, closed loop), as in chopsticks_s1
+seed: 3
+sequence_file: excitation_box07_random_s3.yaml   # make_sequence.py --box 0.7 --seed 3 --rounds 3 --random-duration 55 --random-only
+git_commit: a9776e2           # gimbal Pi ~/TurtleGimbal on branch predictor-onnx-models; local gimbal.yaml: calibration_file set
+imu_rate: 100                 # Hz, report_interval 0.01
+imu_calibration: imu_a_calibration.yaml   # copy in this directory
+dynamic_calibration: false
+operator: Tanya
+slip_surface: bamboo chopsticks laid loose around the start position (not fixed), the wheels drive over them
+notes: >-
+  Random-only sequence, 3 rounds of 5 s rest, 55 s random block, return to start; 181 segments,
+  237 s. Same obstacle condition as chopsticks_s1 / chopsticks_random_s1-s2. All 181 segments
+  played. Clock sync PASS (robot Pi and gimbal Pi agree again after the reboot before s2).
+  Odometry: farthest 0.86 m from the start (t = 190 s), end 0.78 m from the start (slip on the
+  chopsticks; commanded path within 0.68 m, ends at the start). IMU A: 24479 samples over 244.8 s
+  at 100 Hz; check_bag fails the gap check: max gap 39 ms by receive time; by header stamp one gap
+  of 47.8 ms at t = 2.0 s (first rest) and one of 38.8 ms at t = 10.2 s, i.e. a few single samples
+  missing; usable. Gimbal motors powered and holding.

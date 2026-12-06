@@ -1,0 +1,28 @@
+terrain: lab_floor_chopsticks
+date: 2026-12-05
+battery_start: 14.10          # V, Kobuki /sensors/battery_state (31 %), read from the bag
+battery_end: 14.10            # V (31 %). Low battery (paper runs on 2026-12-01: 16.1 V, 88 %)
+gimbal_mounted: true          # motors POWERED and holding (12 V on, closed loop), as in chopsticks_s1
+seed: 2
+sequence_file: excitation_box07_random_s2.yaml   # make_sequence.py --box 0.7 --seed 2 --rounds 3 --random-duration 55 --random-only
+git_commit: a9776e2           # gimbal Pi ~/TurtleGimbal on branch predictor-onnx-models; local gimbal.yaml: calibration_file set
+imu_rate: 100                 # Hz, report_interval 0.01
+imu_calibration: imu_a_calibration.yaml   # copy in this directory
+dynamic_calibration: false
+operator: Tanya
+slip_surface: bamboo chopsticks laid loose around the start position (not fixed), the wheels drive over them
+robot_clock_offset_s: -23050345.4   # robot Pi header stamps minus gimbal Pi time during this run (constant, see notes)
+notes: >-
+  Random-only sequence, 3 rounds of 5 s rest, 55 s random block, return to start; 169 segments,
+  227 s. Same obstacle condition as chopsticks_s1 / chopsticks_random_s1. All 169 segments played.
+  Before this run IMU A (BNO08x, i2c bus 3, 0x4B) had disappeared from the I2C bus (first attempt
+  at 19:39 aborted before the robot moved); the gimbal Pi was shut down, the wiring checked and the
+  Pi rebooted (booted 19:44, chrony stepped its clock at 19:45:14, just before this run).
+  CLOCK: the robot Pi header stamps (/odom, /sensors/imu_data, ...) are 23050345.4 s (about 267
+  days) behind the gimbal Pi / bag receive time during the whole run, constant within the network
+  jitter (stamp minus receive time between -23050345.56 and -23050345.37 s); IMU A stamps agree
+  with the receive time (stamp minus receive time -99 to -1 ms). After the run the clocks agree again (checked 19:54).
+  So the data are usable: shift the robot Pi stamps by +23050345.4 s, or use the bag receive time.
+  check_bag FAILS clock sync for this reason, and the IMU A gap check by a hair (one gap of
+  30.5 ms at t = 27.6 s against 30.0 ms). Odometry: farthest 0.55 m from the start (t = 42 s), end
+  0.17 m from the start. Gimbal motors powered and holding.
