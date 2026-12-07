@@ -29,6 +29,10 @@ Yaw RMSE in rad/s: offline replay of eq. 8 weighting (`tools/flow_predictor/repl
 | gimbal_floor_s5 | **0.040** / **0.049** | 0.042 / 0.050 | 0.050 / 0.059 | 0.049 / 0.057 | 0.090 / 0.119 |
 | chopsticks_random_s5 | **0.062** / **0.105** | 0.083 / 0.114 | 0.065 / 0.110 | 0.073 / 0.109 | 0.134 / 0.163 |
 
+p0, p1 of eq. 8 were tuned on the s4 runs (p0 ≈ 0.01, p1 ≈ 1e-4 (rad/s)², nearly uniform weights: effective sample size 7–8 of 8) and kept fixed on s5. The weighting helps only at short T_a: about 5 % over the plain mean of the candidates at T_a = 20 ms, about 1 % at 50 ms, none at 100 ms. With p0 = p1 = 0 (gyro noise only) the weights collapse onto about 2 candidates and the error is 7–10 % larger than without weighting at T_a ≥ 50 ms.
+
+More candidates (s5, eq. 8 tuned on s4 for each M, yaw RMSE at 50 ms / 20 ms): `unet_m_all` floor 0.040 / 0.039 / 0.037 and chopsticks 0.061 / 0.061 / 0.060 at M = 8 / 16 / 32; the gain comes from the weighting, the plain mean barely changes. A small U-Net trained on the same data (`runs/unet_s_all`, `unet_s` size, not exported) is as good as `unet_m_all` at equal cost (laptop time ≈ half, so M = 16 vs M = 8, or M = 32 vs M = 16), within 1–2 %. The candidates are too narrow at every M: the 90 % band covers 60–62 % at M = 8 (ideal 70 %) and 71–74 % at M = 32 (ideal 85 %), CRPS is unchanged.
+
 The other models: `runs/<name>/best.pt` of 2026-12-05, trained on s1–s3, validated on s4, Δt = 10 ms, F = 20, H = 30, L = 15. `unet_m` and `unet_s` were trained for up to 120 epochs (`runs/unet_m`, `runs/unet_s_long`); their sizes are in `model.yaml` (`source.net_args`) and in `tools/flow_predictor/README.md`. A small DiT (0.21 M, `runs/dit_s_long`) was not exported: it did not beat `unet_mse` at 100 ms / 50 ms.
 
 ## Folder contents
