@@ -19,7 +19,7 @@ Values marked **TBD** in ARCHITECTURE.md are not decided yet. When you measure o
 - **Robot:** Kobuki (TurtleBot 2, differential drive) with its own Raspberry Pi running ROS2 Humble and the `kobuki_node` driver. It publishes wheel speeds, odometry and the data of its built-in gyro. We do not modify the driver; our only node there is the `base_command` relay.
 - **Gimbal Pi** (Raspberry Pi 4, Ubuntu + ROS2 Humble): runs all other code and normally sends the robot's velocity commands. Connected to the robot Pi by Ethernet, clocks synced with chrony.
 - **Gimbal:** yaw (outer) → pitch (middle) → roll (inner), driven by DC motors with encoders in velocity mode.
-- **IMU A** on the gimbal base and **IMU B** in the camera frame. Both are read directly by the gimbal Pi over I2C/SPI, not through ROS.
+- **IMU A** on the gimbal base, read by `imu_node` over I2C and published on `/gimbal/imu_a`. There is no IMU B (camera-frame IMU); the paper calls IMU A just "the IMU" (Paper_changes.md §10).
 - **Camera** for visual orientation feedback.
 
 ## Node structure
@@ -32,7 +32,7 @@ keyboard / excitation ──/cmd_vel──► base_command (robot Pi) ──► 
                                          └─/base_command─►  predictor  ──M candidate trajectories──►  gimbal_control ──► motor driver
                                                            (slow clock)                              (fast, fixed rate)
                                                                                                        ▲   ▲
-                                                                                 IMU A, IMU B (I2C/SPI)┘   │
+                                                                        IMU A (imu_node, /gimbal/imu_a)┘   │
                                                                        camera ──► vision ──orientation error┘
 ```
 
@@ -45,7 +45,7 @@ keyboard / excitation ──/cmd_vel──► base_command (robot Pi) ──► 
 | Node | Package | What it does | Timing |
 |---|---|---|---|
 | `predictor` | `gimbal_predictor` | Takes the latest command and recent IMU A history, rolls out the physical model of the robot (paper eqs. 4–6) and adds learned residuals from the flow-matching network (eq. 7). Publishes M candidate future trajectories of the base angular velocity. | Slower than the control loop. Separate process so inference never blocks control. |
-| `gimbal_control` | `gimbal_control` | Weights the candidates by how well they match IMU A (eq. 8), takes the weighted prediction one actuation delay ahead (eq. 9), turns it into feedforward joint rates, adds feedback from vision and IMU B (eq. 10), limits the command and sends it to the motors. Falls back to feedback-only if no prediction is available. Stops the motors safely on any fault. | Fixed rate with period Δt. |
+| `gimbal_control` | `gimbal_control` | Weights the candidates by how well they match IMU A (eq. 8), takes the weighted prediction one actuation delay ahead (eq. 9), turns it into feedforward joint rates (eq. 10), limits them and integrates them into position setpoints for the motors (eq. 11). `feedback_only` uses the live IMU A rate instead of the prediction, and so does `prediction_assisted` while no prediction is valid. Visual feedback is not wired yet. See [src/gimbal_control/README.md](src/gimbal_control/README.md). Stops the motors safely on any fault. | Fixed rate with period Δt. |
 | `vision` | `gimbal_vision` | Computes the camera orientation error from images and publishes it with the image timestamp. | Once per camera frame. |
 
 The `mode` parameter of `gimbal_control` switches between `feedback_only` and `prediction_assisted` at runtime, so we can compare the two controllers on the same run:

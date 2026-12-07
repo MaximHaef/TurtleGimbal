@@ -19,6 +19,9 @@ ticks of one predictor period. Methods:
   det fresh     deterministic network from the newest /base_command window at t:
                 a bound for running inference at every tick (no inference time)
   persistence   newest gyro sample held
+  anchored      newest gyro sample + change of the eq. 8 weighted mean from the
+                time of that sample to t + T_a (Paper_changes.md §11); at n = 0
+                the change starts at step 1, the first predicted step
 
 The gyro "measurement" at step j is the IMU A gyro interpolated at t_k + j dt, the
 same signal as the gyro targets. Sigma_gyr is the per-axis gyro variance in the
@@ -126,9 +129,11 @@ def errors(data, periods, leads, p0, p1, dt):
                 truth = win.truth[o, i - 1]
                 weighted = np.einsum('bm,bmd->bd', np.exp(hist[:, n]), props[:, :, i - 1])
                 persist = win.last_imu[o] if n == 0 else win.truth[o, n - 1]
+                weighted_now = np.einsum('bm,bmd->bd', np.exp(hist[:, n]), props[:, :, max(n, 1) - 1])
                 preds = {'physical': win.phys[o, i - 1], 'det': win.phys[o, i - 1] + d['det_all'][o, i - 1],
                          'flow mean': props[:, :, i - 1].mean(1), 'flow eq.8': weighted,
-                         'det fresh': fresh_prediction(win, d['det_all'], o, n, a, dt), 'persistence': persist}
+                         'det fresh': fresh_prediction(win, d['det_all'], o, n, a, dt), 'persistence': persist,
+                         'anchored': persist + weighted - weighted_now}
                 slot = res.setdefault((P, a), {'const': [], 'ess': []})
                 for name, p in preds.items():
                     slot.setdefault(name, []).append((p - truth) ** 2)
@@ -153,7 +158,7 @@ def tune(data, periods, leads, dt):
     return best[1], best[2]
 
 
-METHODS = ['physical', 'persistence', 'det', 'flow mean', 'flow eq.8', 'det fresh']
+METHODS = ['physical', 'persistence', 'det', 'flow mean', 'flow eq.8', 'anchored', 'det fresh']
 
 
 def table(res, dt, channels=(2, 0, 1)):

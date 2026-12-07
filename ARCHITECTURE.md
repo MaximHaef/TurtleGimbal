@@ -30,7 +30,7 @@ The robot base is a Kobuki (TurtleBot 2). Its velocity command is the body veloc
 │  ┌───────────────▼─ gimbal_control node (real-time thread, Δt) ─────┐ │
 │  │ IMU A (gyro) ───────► proposal weights (8)                       │ │
 │  │                      weighted mean at t + T_a (9)                │ │
-│  │ IMU B, e_R ─────────► q̇_ff, q̇_fb, Limit (10) ──► motor driver    │ │
+│  │ IMU A rate, e_R ────► q̇_ff, q̇_fb, Limit (10) ──► motor driver    │ │
 │  │ publishes internal signals for logging                           │ │
 │  └───────────────▲──────────────────────────────────────────────────┘ │
 │                  │ /gimbal/orientation_error (e_R + image stamp)      │
@@ -48,7 +48,7 @@ The robot base is a Kobuki (TurtleBot 2). Its velocity command is the body veloc
 | Gimbal | 3 axes: yaw (outer), pitch (middle), roll (inner) | Axis order must be verified on the hardware (Sec. II-A) |
 | Gimbal motors | DC motors with encoders, model **TBD** | Driven in velocity mode. The motor-level PI velocity loop needs encoder feedback; where it runs (motor driver or Pi) is **TBD** |
 | IMU A | On the gimbal base. CEVA/Bosch **BNO08x** (board labelled HW-921 / GY-BNO055, but the chip is a BNO08x: SHTP protocol, address 0x4B). Software I2C bus 3 (`i2c-gpio` overlay, SDA GPIO23 / pin 16, SCL GPIO24 / pin 18), 3.3 V | Measures base angular velocity ω_gyr. Read by the gimbal Pi. Software I2C because the BNO08x stretches the clock, which the Pi's hardware I2C handles badly. PS0/PS1 are not broken out, so the board is I2C-only. INT not wired yet (data-ready; worth wiring for the control loop) |
-| IMU B | In the camera frame of the gimbal, model and bus **TBD** (if also a BNO08x: other address 0x4A, or its own `i2c-gpio` bus) | Measures residual camera motion. Read by the gimbal Pi |
+| IMU B | **Removed** (2026-12-07) | The gimbal has one IMU, IMU A; the paper calls it just "the IMU" (Paper_changes.md §10). Camera motion is evaluated with the camera image and the IMU A + encoder estimate |
 | Camera | USB or Pi Camera Module, **TBD** | Used for visual orientation feedback |
 | Link to TurtleBot | Short Ethernet cable | Not Wi-Fi |
 | Power | 5 V / 3 A from robot battery via buck converter | Separate supply for the gimbal motors |
@@ -78,7 +78,7 @@ The robot base is a Kobuki (TurtleBot 2). Its velocity command is the body veloc
 | `/debug/raw_control_command` | `Int16MultiArray` | The (speed [mm/s], radius [mm]) pair actually sent to the firmware. Logging; checks for saturation |
 | `/sensors/imu_data`, `/sensors/imu_data_raw` | `Imu` | Kobuki gyro (yaw rate; raw 3-axis). Logging; possible reference or extra context |
 
-All inertial data used by the controller comes from the two gimbal IMUs (Sec. 4.3).
+All inertial data used by the controller comes from the gimbal IMU, IMU A (Sec. 4.3).
 
 #### How the Kobuki executes a command
 
@@ -126,14 +126,15 @@ Any other machine can drive the robot by publishing `/cmd_vel`; only one source 
 ### 4.3 gimbal_control node
 
 - Runs a fixed-rate loop with period Δt in a real-time thread pinned to a reserved CPU core.
-- Reads IMU A (gimbal base) and IMU B (camera frame) directly over I2C or SPI on the gimbal Pi, not through ROS topics. `gimbal_control/imu.py`: `ImuReader` polls the sensor in a background thread so a slow read never blocks the loop; `open_bno08x()` is the IMU A driver (gyro + accelerometer). Until the control loop reads IMU A itself, the standalone `imu_node` publishes it for data collection (`sensor_msgs/Imu`, angular velocity and linear acceleration incl. gravity, no orientation, sensor frame `imu_a`): `/gimbal/imu_a` with the static calibration applied, `/gimbal/imu_a/raw` with the sensor reports, so bags can be calibrated again later. Never run both on the same sensor. Tested on the Pi: gyro reports at 100 and 200 Hz arrive at the requested rate without read errors; at 250 Hz and above the stream stalls silently (no errors, the watchdog catches it), so 200 Hz is the current limit for IMU A. Static calibration of IMU A (`imu_calibrate`, `imu_calibration.py`, see `src/gimbal_control/README.md`): accelerometer matrix K (upper triangular) and bias fitted to ‖a‖ = g over still poses, gyro bias = mean at rest; `imu_node` applies it when `calibration_file` is set.
+- Takes IMU A (gimbal base) from `/gimbal/imu_a`, published by `imu_node`, which owns the sensor (the predictor uses the same topic; a local topic adds far less than one sample period). There is no IMU B (Paper_changes.md §10). `gimbal_control/imu.py`: `ImuReader` polls the sensor in a background thread so a slow read never blocks the loop; `open_bno08x()` is the IMU A driver (gyro + accelerometer). `imu_node` publishes it for the control loop, the predictor and data collection (`sensor_msgs/Imu`, angular velocity and linear acceleration incl. gravity, no orientation, sensor frame `imu_a`): `/gimbal/imu_a` with the static calibration applied, `/gimbal/imu_a/raw` with the sensor reports, so bags can be calibrated again later. Never run both on the same sensor. Tested on the Pi: gyro reports at 100 and 200 Hz arrive at the requested rate without read errors; at 250 Hz and above the stream stalls silently (no errors, the watchdog catches it), so 200 Hz is the current limit for IMU A. Static calibration of IMU A (`imu_calibrate`, `imu_calibration.py`, see `src/gimbal_control/README.md`): accelerometer matrix K (upper triangular) and bias fitted to ‖a‖ = g over still poses, gyro bias = mean at rest; `imu_node` applies it when `calibration_file` is set.
 - **IMU A ground truth:** the gyro is the ground truth for the weights (eq. 8), the context and the residual training targets. Before use, each sample is corrected with the gyro bias b_g and rotated into B with the mounting rotation ᴮR_A (§5.3). The accelerometer is not used by the predictor or the controller; it is recorded for the static calibration and for estimating ᴮR_A (gravity direction). Keep the BNO08x configuration (reports, dynamic calibration on/off) the same for calibration, data collection and operation.
-- Updates the proposal weights with each IMU A gyro sample (eq. 8, log domain).
-- Takes the weighted-mean prediction at t + T_a, chosen by timestamp (eq. 9).
-- Computes q̇_ff and q̇_fb with the damped pseudo-inverse of the Jacobian (eqs. 2, 10).
-- Applies `Limit` (joint-angle, velocity and acceleration limits) and sends q̇_cmd to the motor driver.
-- Falls back to feedback-only control when no valid prediction is available.
-- Publishes ω_gyr, ω̂, q, q̇_ff, q̇_fb, q̇_cmd and the proposal weights for logging.
+- **Implemented** (`control_node.py`, control law in `controller.py`, `lookahead.py`, `motors.py`; `src/gimbal_control/README.md`):
+- Updates the proposal weights of the newest prediction with each IMU A gyro sample (eq. 8, log domain), including samples that arrived before the prediction.
+- `feedback_only`: feedforward from the live IMU A rate, q̇_ff = −J#_λ ω_gyr(t_s) (what `tools/gimbal_can/imu_stab.py` does). `prediction_assisted`: the weighted mean at t + T_a,i per joint (eq. 9, Paper_changes.md §11), with the live rate as fallback while the prediction does not cover t + T_a,i. Optional innovation gain K (default 0 = eq. 9).
+- Computes the joint rates with the damped pseudo-inverse of the Jacobian (eqs. 2, 10), limits rate (and acceleration, optional), integrates them into position setpoints within the joint limits and within e_max of the measured angles (eq. 11), and sends them over CAN.
+- q̇_fb (visual feedback) is still zero: the `vision` node is a stub; the AprilTag feedback exists only in `tools/gimbal_can`.
+- Publishes every tick on `/gimbal/control_state` (`GimbalControlState`): ω_gyr, ω̂, the ω fed forward per joint, q, q_ref, q̇_imu, q̇_ff, q̇_fb, q̇_cmd, prediction age, effective sample size, compute and CAN time.
+- Safe stop: on a CAN or follow-error fault the loop stops and the motors hold their last setpoint; IMU A stale → all joints hold.
 
 ### 4.4 Vision node
 
@@ -158,7 +159,7 @@ Any other machine can drive the robot by publishing `/cmd_vel`; only one source 
 | ID | Requirement |
 |---|---|
 | F1 | Drive the base from the gimbal Pi (or any other ROS2 machine) and receive the executed command, stamped, on the gimbal Pi. The Kobuki driver and firmware are not modified; `base_command` is the only project node on the robot Pi. |
-| F2 | Read the angular velocity of IMU A (gimbal base) and IMU B (camera frame) on the gimbal Pi at the control rate. |
+| F2 | Read the angular velocity of IMU A (gimbal base) on the gimbal Pi at the control rate. (IMU B was removed, Paper_changes.md §10.) |
 | F3 | Predict the base angular velocity over a horizon of F steps, as M candidate trajectories (physical model plus learned residual). |
 | F4 | Weight the candidates with the IMU A gyro (eq. 8) and provide the weighted prediction at t + T_a (eq. 9). |
 | F5 | Compute feedforward and feedback joint-rate commands (eq. 10) and send the limited command to the motors. |
@@ -166,7 +167,7 @@ Any other machine can drive the robot by publishing `/cmd_vel`; only one source 
 | F7 | Switch at runtime between feedback-only and prediction-assisted control, so the two can be compared. |
 | F8 | Record all inputs, internal signals and outputs with timestamps in a rosbag. |
 | F9 | Support a data-collection mode that runs excitation trajectories and records training data. |
-| F10 | Stop the gimbal motors safely when the control loop, the IMUs or the motor driver fail. |
+| F10 | Stop the gimbal motors safely when the control loop, IMU A or the motor driver fail. |
 
 ### 5.2 Timing and performance
 
@@ -195,8 +196,11 @@ Any other machine can drive the robot by publishing `/cmd_vel`; only one source 
 | Base dead time (command → motion) | T_d | 38 ms (yaw), 0 ms (forward) | Same fit. Not in eq. (6); the physical model keeps K = 1 and T_d = 0, and the learned residual covers the rest (see note below) |
 | IMU A mounting rotation | ᴮR_A | **To measure again** | IMU A moved on 2026-12-05 when its wiring was re-seated: the gyro turn axis is 3.9° (chopsticks runs before) and 6.7° (after) from the floor runs of 11-30 / 12-01. One R_BA per group in `tools/flow_predictor/imu_a_mountings.yaml` (`imu_mounting.py --up gyro`: up from the gyro turn axis, forward from the accelerometer; runs within a group agree to 0.6°). Fix IMU A firmly, record a short flat-floor run with turns, and pass the new R_BA to the predictor with `mounting_file` |
 | IMU A calibration | K, b_a, b_g | **TBD** | `imu_calibrate`. b_g corrects the gyro; K, b_a are for the gravity direction in the ᴮR_A estimate |
-| Control period | Δt | **TBD** | Design choice. Training setting: 10 ms |
-| Actuation delay | T_a | **TBD** | Measured |
+| Control period | Δt | **TBD** | Design choice. Training setting: 10 ms; `imu_stab` ran at 20 ms on the hardware |
+| Actuation delay | T_a | **TBD**, per joint | Measured from setpoint to joint motion: `tools/gimbal_can/actuation_delay.py` on `imu_stab` CSVs or `gimbal_control` bags (`actuation_delay` in `gimbal.yaml`). For reference, base motion → joint motion in `imu_stab`: 60 ms yaw, 40 ms pitch/roll (includes IMU sample age and loop period) |
+| Proposal weighting | p_0, p_1, Σ_gyr | 0.01 (rad/s)², 0, (1.1, 0.7, 1.0)·10⁻³ rad/s std | `replay_weighting.py --tune` on `unet_m_all` (gimbal_floor_s5; chopsticks_random_s5 chose p_0 0.03); Σ_gyr = IMU A at rest in the test runs |
+| Innovation gain | K | 0 | Replay (Paper_changes.md §11): best K ≈ 0 for T_a ≥ 40 ms, ≈ 0.6 only at 20 ms. Real-timing dry run: K ≈ 0 for yaw and robot roll, ≈ 0.85 for robot pitch (y_B): to test on the hardware |
+| Setpoint lead limit | e_max | 10° | Design choice (eq. 11 anti-windup); follow error stayed below 5° in `imu_stab`. The loop stops at 15° |
 | History length | H | **TBD** | Design choice. Training setting: 30 |
 | Command history length | L | **TBD** | Design choice (Paper_changes.md §7). Training setting: 15 messages |
 | Prediction horizon | F | **TBD** | From T4. Training setting: 20 |
@@ -225,6 +229,5 @@ Repeat the run with a full battery before relying on the numbers.
 - Use the Kobuki gyro (`/sensors/imu_data_raw`) as extra context or as a reference for IMU A?
 - Would the IMU A accelerometer history help as extra context (e.g. bumps on uneven ground)? It is left out for now (Paper_changes.md §7).
 - Which DC motors, encoders and motor driver? Does the driver close the velocity loop itself, or must the Pi do it?
-- Which IMUs, and on which buses?
 - Which camera?
 - How much RAM does the Pi 4 have?
