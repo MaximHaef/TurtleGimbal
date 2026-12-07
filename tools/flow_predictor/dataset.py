@@ -72,15 +72,34 @@ def _csv(run_dir, name):
     return pd.read_csv(path)
 
 
+CLOCK_JUMP = 1.0   # s, a larger robot Pi clock offset is a clock error and is corrected
+
+
+def robot_clock_offset(run_dir):
+    """Offset of the robot Pi clock against the gimbal Pi clock [s] if it is a clock error, else 0.
+
+    Both stamps are compared with the bag receive time `t` (gimbal Pi): stamp - t is
+    the clock offset minus the network latency, and its maximum is the offset at
+    minimal latency. An offset above CLOCK_JUMP (robot Pi not synced, e.g.
+    chopsticks_random_s2) is returned so that load_run can subtract it; a small
+    offset of a synced run is left alone (0).
+    """
+    imu, odom = _csv(run_dir, 'gimbal_imu_a'), _csv(run_dir, 'odom')
+    c = float((odom['t_stamp'] - odom['t']).max() - (imu['t_stamp'] - imu['t']).max())
+    return c if abs(c) > CLOCK_JUMP else 0.0
+
+
 def load_run(run_dir, R_BA=None):
-    """Arrays of one run. Times are header stamps [s], except the segment times.
+    """Arrays of one run. Times are header stamps [s] on the gimbal Pi clock, except the segment times.
 
     R_BA: (3, 3) rotation from the sensor frame of IMU A to B; None keeps the sensor frame.
+    Robot Pi stamps (/base_command, /odom) are corrected by robot_clock_offset.
     """
     run_dir = Path(run_dir)
     imu, cmd, odom = (_csv(run_dir, n) for n in ('gimbal_imu_a', 'base_command', 'odom'))
     seg = _csv(run_dir, 'excitation_segment')
     imu, cmd, odom = (d.sort_values('t_stamp', kind='stable') for d in (imu, cmd, odom))
+    clock = robot_clock_offset(run_dir)
     gyro = imu[['gyro_x', 'gyro_y', 'gyro_z']].to_numpy()
     acc = imu[['acc_x', 'acc_y', 'acc_z']].to_numpy()
     if R_BA is not None:
@@ -89,16 +108,57 @@ def load_run(run_dir, R_BA=None):
     return {'name': run_dir.name,
             'imu_t': imu['t_stamp'].to_numpy(), 'imu_t_rec': imu['t'].to_numpy(),
             'gyro': gyro, 'acc': acc,
-            'cmd_t': cmd['t_stamp'].to_numpy(), 'cmd_t_rec': cmd['t'].to_numpy(),
+            'cmd_t': cmd['t_stamp'].to_numpy() - clock, 'cmd_t_rec': cmd['t'].to_numpy(),
             'u': cmd[['v', 'w']].to_numpy(),
-            'odom_t': odom['t_stamp'].to_numpy(), 'odom_v': odom['v'].to_numpy(),
-            'seg_t': seg['t'].to_numpy(), 'seg': seg['data'].to_numpy()}
+            'odom_t': odom['t_stamp'].to_numpy() - clock, 'odom_v': odom['v'].to_numpy(),
+            'seg_t': seg['t'].to_numpy(), 'seg': seg['data'].to_numpy(), 'robot_clock_offset': clock}
 
 
 def load_mounting(path):
-    """R_BA from the YAML file of imu_mounting.py."""
+    """Mounting from a YAML file of imu_mounting.py.
+
+    A file with one mounting gives R_BA (3, 3), used for every run. A file with
+    groups (`imu_mounting.py --group`) gives {run directory name: R_BA}, for data
+    in which IMU A moved between runs (see mounting_for).
+    """
     with open(path) as f:
-        return np.array(yaml.safe_load(f)['R_BA'], dtype=float)
+        doc = yaml.safe_load(f)
+    if 'groups' in doc:
+        out = {}
+        for name, g in doc['groups'].items():
+            for run in g['runs']:
+                if run in out:
+                    raise ValueError(f'{path}: run {run} is in more than one group')
+                out[run] = np.array(g['R_BA'], dtype=float)
+        return out
+    return np.array(doc['R_BA'], dtype=float)
+
+
+def mounting_for(mounting, run_name):
+    """R_BA of one run: `mounting` is None, one (3, 3) rotation, or {run name: R_BA}."""
+    if not isinstance(mounting, dict):
+        return mounting
+    if run_name not in mounting:
+        raise ValueError(f'no IMU A mounting for run {run_name} (known: {sorted(mounting)})')
+    return np.asarray(mounting[run_name], dtype=float)
+
+
+def checkpoint_mounting(ck, override=None):
+    """Mounting to load a checkpoint's runs with: a --mounting file if given, else the
+    checkpoint's per-run table, else its single R_BA."""
+    if override:
+        return load_mounting(override)
+    m = ck.get('mounting')
+    if isinstance(m, dict):
+        return {k: np.asarray(v, dtype=float) for k, v in m.items()}
+    return np.asarray(ck['R_BA'], dtype=float)
+
+
+def mounting_to_list(mounting):
+    """JSON/YAML-friendly copy of a mounting (for checkpoints)."""
+    if isinstance(mounting, dict):
+        return {k: np.asarray(v, dtype=float).tolist() for k, v in mounting.items()}
+    return np.asarray(mounting, dtype=float).tolist()
 
 
 # ---------------------------------------------------------------- windows
@@ -172,13 +232,16 @@ class ResidualDataset(Dataset):
     """Windows of one or more runs. Items are (residual (F, 3), context (d_c,)), float32."""
 
     def __init__(self, run_dirs, R_BA, cfg, verbose=False):
+        """R_BA: one rotation for all runs, or {run name: R_BA} (load_mounting with groups)."""
         parts = []
         for d in run_dirs:
-            run = load_run(d, R_BA)
+            run = load_run(d, mounting_for(R_BA, Path(d).name))
             w = make_windows(run, cfg)
             if verbose:
                 drops = ', '.join(f'{n} {name}' for name, n in w['dropped'].items() if n)
-                print(f'{run["name"]}: {len(w["t"])} windows, dropped: {drops or "none"}')
+                clock = (f', robot Pi clock corrected by {-run["robot_clock_offset"]:+.3f} s'
+                         if run['robot_clock_offset'] else '')
+                print(f'{run["name"]}: {len(w["t"])} windows, dropped: {drops or "none"}{clock}')
             parts.append(w)
         self.run_dirs = [str(d) for d in run_dirs]
         self.cfg = cfg
@@ -200,22 +263,33 @@ class ResidualDataset(Dataset):
         return self.residual[i], self.context[i]
 
 
-def find_runs(data_dir, names):
-    """Run directories in data_dir, one per name; a name is a unique part of the directory name (e.g. 's1')."""
-    dirs = sorted(d for d in Path(data_dir).iterdir() if (d / 'metadata.yaml').exists())
+def find_runs(data_dirs, names):
+    """Run directories, one per name, searched in one or more data directories.
+
+    A name is the full directory name, the start of it up to an underscore
+    ('chopsticks_random_s4' for chopsticks_random_s4_20261205_2003), or a unique part
+    of it ('s1'). A name that matches more than one run is an error.
+    """
+    if isinstance(data_dirs, (str, Path)):
+        data_dirs = [data_dirs]
+    dirs = sorted((d for dd in data_dirs for d in Path(dd).iterdir() if (d / 'metadata.yaml').exists()),
+                  key=lambda d: d.name)
     out = []
     for name in names:
-        hits = [d for d in dirs if name == d.name or name in d.name.split('_')]
+        hits = [d for d in dirs if name == d.name]
+        hits = hits or [d for d in dirs if d.name.startswith(name + '_')]
+        hits = hits or [d for d in dirs if name in d.name.split('_')]
         if len(hits) != 1:
-            raise ValueError(f'run {name!r}: {len(hits)} matches in {data_dir} ({[d.name for d in dirs]})')
+            raise ValueError(f'run {name!r}: {len(hits)} matches in {[str(d) for d in data_dirs]} '
+                             f'({[d.name for d in (hits or dirs)]})')
         out.append(hits[0])
     return out
 
 
-def split_runs(data_dir, train, val, test):
+def split_runs(data_dirs, train, val, test):
     """{split: run dirs}. Split by run, because neighbouring windows of a run overlap."""
-    splits = {'train': find_runs(data_dir, train), 'val': find_runs(data_dir, val),
-              'test': find_runs(data_dir, test)}
+    splits = {'train': find_runs(data_dirs, train), 'val': find_runs(data_dirs, val),
+              'test': find_runs(data_dirs, test)}
     used = [d for dirs in splits.values() for d in dirs]
     if len(set(used)) != len(used):
         raise ValueError('a run is used in more than one split (or twice in one)')

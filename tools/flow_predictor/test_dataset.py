@@ -182,3 +182,55 @@ def test_crps_and_coverage():
     y, x = torch.randn(4000, 1, 3), torch.randn(4000, 32, 1, 3)
     assert torch.allclose(crps(x, y), torch.full((1, 3), 1 / np.pi ** 0.5), atol=0.03)  # N(0,1): 1/sqrt(pi)
     assert torch.allclose(coverage(x, y, 0.9), torch.full((1, 3), ideal_coverage(0.9, 32)), atol=0.03)
+
+
+def test_find_runs_in_several_directories(tmp_path):
+    from dataset import find_runs
+    names = {'floor': ['gimbal_floor_s1_1756', 'gimbal_floor_s4_1836'],
+             'bags': ['chopsticks_s1_1857', 'chopsticks_random_s1_1923', 'chopsticks_random_s4_2003']}
+    for sub, runs in names.items():
+        for n in runs:
+            (tmp_path / sub / n).mkdir(parents=True)
+            (tmp_path / sub / n / 'metadata.yaml').write_text('')
+    dirs = [tmp_path / 'floor', tmp_path / 'bags']
+    found = find_runs(dirs, ['gimbal_floor_s4', 'chopsticks_s1', 'chopsticks_random_s1_1923', '1836'])
+    assert [d.name for d in found] == ['gimbal_floor_s4_1836', 'chopsticks_s1_1857',
+                                       'chopsticks_random_s1_1923', 'gimbal_floor_s4_1836']
+    with pytest.raises(ValueError, match="'s1': 3 matches"):
+        find_runs(dirs, ['s1'])
+    with pytest.raises(ValueError, match="'chopsticks': 3 matches"):
+        find_runs(dirs, ['chopsticks'])
+
+
+def test_mounting_from_gyro_with_tilted_rests():
+    """On rough ground the robot rests tilted: gravity at rest gives a wrong up, the gyro turn axis does not."""
+    R = rotation(np.array([0.05, 0.98, 0.16]), np.array([-1.0, 0.1, 0.0]))
+    tilt = rotation(np.array([0.0, np.sin(np.radians(4)), np.cos(np.radians(4))]), np.array([1.0, 0, 0]))
+    runs = [make_run(120.0, rest=6.0, R_BA=R, name=f'run_s{i}') for i in (1, 2)]
+    kobuki = []
+    for r in runs:
+        still = np.abs(r['gyro']).sum(axis=1) == 0
+        r['acc'][still] = (np.array([0.0, 0.0, GRAVITY]) @ tilt) @ R          # resting 4 deg tilted
+        kobuki.append((r['odom_t'], np.interp(r['odom_t'], r['imu_t'], r['gyro'] @ R[2])))
+    err = lambda est: np.degrees(np.arccos((np.trace(est @ R.T) - 1) / 2))  # noqa: E731
+    assert err(estimate(runs, kobuki, 'rest')[0]) > 3.0
+    est, checks = estimate(runs, kobuki, 'gyro')
+    assert err(est) < 1.0 and checks['up_from'] == 'gyro'
+
+
+def test_mounting_groups(tmp_path, monkeypatch):
+    from dataset import load_mounting, mounting_for
+    import yaml
+    Ra, Rb = np.eye(3), rotation(np.array([0.0, 0.1, 1.0]), np.array([1.0, 0, 0]))
+    path = tmp_path / 'm.yaml'
+    path.write_text(yaml.safe_dump({'groups': {
+        'a': {'runs': ['floor_s1_x'], 'R_BA': Ra.tolist()},
+        'b': {'runs': ['sticks_s1_x', 'sticks_s2_x'], 'R_BA': Rb.tolist()}}}))
+    m = load_mounting(path)
+    assert np.allclose(mounting_for(m, 'sticks_s2_x'), Rb) and np.allclose(mounting_for(m, 'floor_s1_x'), Ra)
+    with pytest.raises(ValueError, match='no IMU A mounting'):
+        mounting_for(m, 'other_s1_x')
+    used = {}
+    monkeypatch.setattr(dsm, 'load_run', lambda d, R: used.setdefault(d.name, R) is not None and make_run(20.0))
+    ResidualDataset([tmp_path / 'floor_s1_x', tmp_path / 'sticks_s1_x'], m, CFG)
+    assert np.allclose(used['floor_s1_x'], Ra) and np.allclose(used['sticks_s1_x'], Rb)

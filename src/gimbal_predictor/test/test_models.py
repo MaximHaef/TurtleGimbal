@@ -41,3 +41,15 @@ def test_bench_models_runs(tmp_path):
                  '--reps', '2', '--warmup', '0', '--csv', str(out)]) == 0
     lines = out.read_text().splitlines()
     assert lines[0].startswith('model,') and len(lines) == 2
+
+
+def test_mounting_file_replaces_r_ba(tmp_path):
+    import yaml
+    m = ResidualModel(find_model(list_models(MODELS)[0], MODELS), threads=1)
+    R = np.array([[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]])
+    (tmp_path / 'ok.yaml').write_text(yaml.safe_dump({'R_BA': R.tolist()}))
+    m.use_mounting_file(tmp_path / 'ok.yaml')
+    assert np.array_equal(m.R_BA, R) and m.R_BA_source.endswith('ok.yaml')
+    (tmp_path / 'bad.yaml').write_text(yaml.safe_dump({'R_BA': (2 * R).tolist()}))
+    with pytest.raises(ValueError, match='not a rotation'):
+        m.use_mounting_file(tmp_path / 'bad.yaml')

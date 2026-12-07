@@ -2,7 +2,7 @@
 
 The implementation now uses the robot's body-velocity command as the model input instead of wheel angular-speed commands. The reason is the Kobuki (TurtleBot 2) base: its driver takes `(v, ω_z)` on `/commands/velocity`, and its serial protocol has no per-wheel command. The firmware drives the wheels from a (speed, radius) pair. Section and equation numbers below refer to [Bravo_Team.md](Bravo_Team.md) / `../Bravo_Team.pdf`.
 
-Sections 1–5 do not change the method: eqs. (3), (4) and (6)–(10) keep their form, and only the input u, eq. (5) and the wording that refers to them change. Like the paper, the implementation predicts only the base angular velocity (d_r = 3). Section 6 records that an earlier extension to the accelerometer was dropped, so the paper needs no change there. Section 7 changes the context and the residual targets used for training. Section 8 changes the gimbal kinematics (eqs. 1, 2) to the axis order and mounting measured on the hardware. Section 9 changes the motor interface from velocity mode to position setpoints; eq. (10) keeps its form, and a new eq. (11) integrates its output.
+Sections 1–5 do not change the method: eqs. (3), (4) and (6)–(10) keep their form, and only the input u, eq. (5) and the wording that refers to them change. Like the paper, the implementation predicts only the base angular velocity (d_r = 3). Section 6 records that an earlier extension to the accelerometer was dropped, so the paper needs no change there. Section 7 changes the context and the residual targets used for training. Section 8 changes the gimbal kinematics (eqs. 1, 2) to the axis order and mounting measured on the hardware. Section 9 changes the motor interface from velocity mode to position setpoints; eq. (10) keeps its form, and a new eq. (11) integrates its output. Section 10 removes IMU B: the gimbal has one IMU, on its base, and the paper can call it just "the IMU". Section 11 uses the measured base rate in the controller: it is the feedback-only baseline and the fallback when no prediction is valid, and each joint gets its own look-ahead T_a. It also records an offline check of anchoring the prediction on the live gyro, which is not adopted.
 
 ## 1. Input definition
 
@@ -178,7 +178,7 @@ Velocity mode stays possible (driver register 0x0060 = 1, speed in register 0x00
 | Fig. 2 | Block "Motors / velocity mode", input $\dot{\mathbf{q}}_{\mathrm{cmd}}$ | Add an integrator block (eq. 11) between the sum and the motors; the motors block reads "Motors / position mode" with input $\mathbf{q}_{\mathrm{ref}}$. The encoder signal $\mathbf{q}$ to the kinematics stays |
 | Table I | – | New row: $\mathbf{q}_{\mathrm{ref}}$ \| Joint-angle setpoint sent to the motor drivers \| rad. Optionally also a row for $\dot{\mathbf{q}}_{\mathrm{cmd}}$, which (10) uses but Table I does not list |
 | Sec. II-C, after eq. (10) | "$\mathrm{Limit}$ enforces joint-angle, velocity, and acceleration constraints." | "$\mathrm{Limit}$ enforces joint-rate and joint-acceleration constraints; the joint-angle constraints are applied to the setpoint in (11)." Then the new text with eq. (11) |
-| Sec. II-C, last paragraph | "An IMU-based inner loop is planned, subject to the motor-driver interface." | "An IMU-based inner loop is planned. It acts through the same joint-angle setpoints, at the control rate, outside the drivers' own loops." |
+| Sec. II-C, last paragraph | "An IMU-based inner loop is planned, subject to the motor-driver interface." | Superseded by Section 10: the sentence is deleted (there is no camera IMU). The measured base rate enters the controller as in Section 11 |
 | Sec. II-C, first paragraph | "the prediction horizon must cover the actuation time" | No change needed. Optionally: "the actuation time, including the position loop's following lag" |
 | Table II, row $T_a$ | Actuation delay | Unchanged; the meaning widens to "from setpoint to joint motion". Optionally add $e_{\max}$ (anti-wind-up bound, rad) |
 | Sec. II-D, first paragraph | "Motor proportional–integral (PI) gains remain fixed after initial tuning" | "The motor drivers' position and velocity gains and trajectory limits remain fixed after initial tuning" |
@@ -190,3 +190,102 @@ Velocity mode stays possible (driver register 0x0060 = 1, speed in register 0x00
 - $T_a$ of this path: command a ramp in $\mathbf{q}_{\mathrm{ref}}$ and fit the lag of the encoder angle.
 
 Not paper changes: the CAN frames, register numbers and driver parameters (position gain, trapezoid limits) belong to the motor driver (`tools/gimbal_can/README.md`).
+
+## 10. One IMU: IMU B removed (Abstract, Sec. II, II-B, II-C, Fig. 2)
+
+**What changes.** The gimbal has a single IMU, on the gimbal base (until now "IMU A"). There is no IMU in the camera frame ("IMU B"). The paper can drop the letters and call it **the IMU** (or "the gimbal-base IMU" where the location matters).
+
+**Why.** IMU B is not part of the hardware. Camera motion is evaluated with the camera image instead (AprilTag check, `tools/gimbal_can/tag_check.py`) and, as a model-based estimate, from the IMU and the encoders, ᶜω_C = ᴮR_Cᵀ(ᴮω_B + J q̇) (`kinematics.camera_rate_estimate`). That estimate depends on the kinematic model, so it is not an independent measurement. The "IMU-based inner loop" that the paper plans on the camera platform therefore goes away. Its role, reacting to measured motion at the control rate, is taken by the measured base rate in the controller (Section 11).
+
+**Sections to adjust**
+
+| Location | Old | New (proposal) |
+|---|---|---|
+| Abstract | "Visual orientation feedback corrects residual errors, with an inertial measurement unit-based inner loop planned for disturbance rejection." | "Without a valid prediction, the controller uses the measured base angular velocity instead; visual orientation feedback corrects residual errors." |
+| Sec. II, third paragraph | "Inertial measurement unit (IMU) A measures angular velocity at the gimbal base, while IMU B measures residual motion on the camera platform." | "An inertial measurement unit (IMU) on the gimbal base measures the base angular velocity." |
+| Sec. II, third paragraph | "The feedback block includes the planned IMU-based inner loop; the control equations specify the visual outer-loop contribution." | "The feedback block is the visual orientation feedback." |
+| Sec. II, fourth paragraph (Fig. 2 text) | "$\boldsymbol\omega^{\mathrm{gyr}}$ denotes the IMU A gyroscope measurement" | "$\boldsymbol\omega^{\mathrm{gyr}}$ denotes the IMU gyroscope measurement" |
+| Fig. 2 | Blocks/labels "IMU A" and "IMU B" | One block "IMU (gimbal base)"; no IMU on the camera platform. The new gyro path to the controller is in Section 11 |
+| Sec. II-B, before eq. (8) | "given the IMU A gyroscope measurements up to $k+j$" | "given the IMU gyroscope measurements up to $k+j$" |
+| Sec. II-C, last paragraph | "An IMU-based inner loop is planned, subject to the motor-driver interface." | Delete (this replaces the proposal of Section 9 for that sentence) |
+| Fig. 3, if it names IMU A or IMU B | | "IMU" |
+
+Not paper changes: the code, topics and files keep the name `imu_a` (`/gimbal/imu_a`, node `imu_a`, `imu_a_calibration.yaml`) and the mounting keeps its symbol ᴮR_A (A = the IMU's sensor frame), so recorded bags and exported models stay valid. In the earlier sections of this file, "IMU A" means this IMU.
+
+## 11. Measured base rate in the controller; look-ahead per joint (Sec. II-C, eq. 10, Sec. II-D, Tables I, II)
+
+**What changes.**
+
+1. **Feedback-only uses the measured base rate.** In feedback-only operation the feedforward of eq. (10) takes the newest gyro sample instead of the prediction: $\dot{\mathbf{q}}_{\mathrm{ff}} = -J^\#_\lambda\,\boldsymbol\omega^{\mathrm{gyr}}(t_s)$, where $t_s$ is the time of that sample. This is the stabilisation that already runs on the hardware (`tools/gimbal_can/imu_stab.py`, 2026-12-04/05).
+2. **Fallback.** Prediction-assisted control uses this measured rate whenever the newest prediction does not reach $t + T_a$ (predictor late or stopped), instead of $\dot{\mathbf{q}}_{\mathrm{ff}} = 0$.
+3. **Look-ahead per joint.** The joints respond with different delays, so joint $i$ uses its own $T_{a,i}$, measured from the setpoint of eq. (11) to the joint motion:
+$$
+\dot q_{\mathrm{ff},i} = -\mathbf{e}_i^\top J^\#_\lambda\,{}^B\hat{\boldsymbol\omega}_{B/W}(t + T_{a,i}).
+$$
+With one common $T_a$ this is eq. (10) unchanged.
+
+With prediction, eq. (10) keeps the paper's form: the weighted mean of eq. (9) at $t + T_{a,i}$.
+
+**Why.**
+- **A fair baseline.** On the hardware, the measured-rate feedforward alone removes most of the base rotation: camera rotation −82 % (AprilTag) and −94 to −97 % (IMU + encoders). Its error comes from the lag between base motion and joint motion: about 60 ms for yaw and 40 ms for pitch/roll, roughly 5° at 80 °/s (`tools/gimbal_can/README.md`). That lag is what the prediction is meant to remove.
+  - If "feedback-only" meant only the visual loop, the comparison would mostly measure the value of the IMU, not of the prediction.
+  - The visual loop alone cannot remove fast shake: 15 fps and about 0.1 s latency.
+- **Robustness.** On the Pi, inference occasionally takes up to 149 ms (`bags/predictor_test_20261205/TESTING_RESULTS.md`). With the measured rate as fallback, stabilisation continues through such gaps.
+- **Different delays.** Measured lag: yaw 60 ms, pitch/roll 40 ms.
+
+**Evaluated, not adopted: anchoring the prediction on the live gyro.** A variant keeps the newest gyro sample and adds only the change the prediction expects:
+$$
+\boldsymbol\omega_{\mathrm{ff}} = \hat{\boldsymbol\omega}(t + T_a) + K\big(\boldsymbol\omega^{\mathrm{gyr}}(t_s) - \hat{\boldsymbol\omega}(t_s)\big).
+$$
+$K = 0$ is eq. (9) and $K = 1$ is the fully anchored form. It was tested offline with `tools/flow_predictor/replay_weighting.py` (method `anchored`, $K = 1$) on the held-out test runs. Setup: `unet_m_all`, M = 8, N = 4, $p_0 = 0.01$, $p_1 = 0$, predictor period 50 ms. Yaw RMSE in rad/s:
+
+| $T_a$ | Run | Live gyro held | Eq. (9), $K = 0$ | Anchored, $K = 1$ | Best $K$ (least squares) |
+|---|---|---|---|---|---|
+| 20 ms | gimbal_floor_s5 | 0.067 | 0.040 | 0.040 | 0.52 (RMSE 0.037) |
+| 40 ms | gimbal_floor_s5 | 0.117 | **0.047** | 0.058 | −0.02 |
+| 60 ms | gimbal_floor_s5 | 0.155 | **0.050** | 0.063 | −0.16 |
+| 20 ms | chopsticks_random_s5 | 0.094 | 0.061 | 0.057 | 0.62 (RMSE 0.054) |
+| 40 ms | chopsticks_random_s5 | 0.145 | **0.070** | 0.079 | 0.18 |
+| 60 ms | chopsticks_random_s5 | 0.165 | **0.072** | 0.084 | 0.09 |
+
+The roll and pitch rates (ω_x, ω_y) behave the same: eq. (9) is best, and holding the live gyro is worst.
+
+- At the measured delays (40–60 ms), anchoring makes the prediction worse. The best K is close to 0, and fitting it gains less than 1 %. Only at 20 ms does $K \approx 0.6$ help, by about 10 %.
+- Reason: the eq. (8) weights already pull the mean towards the newest gyro samples. What remains of the newest sample's deviation is mostly vibration, which does not persist for 40 ms.
+- The paper therefore keeps eq. (9). The implementation keeps $K$ as a parameter (`innovation_gain`, default 0), so it can be compared on the hardware.
+- Caveats:
+  - The replay makes the prediction available at $t_k$, without inference or transport time.
+  - It scores against the gyro, which includes vibration the motors cannot follow.
+
+**End-to-end check with real timing (dry run, `gimbal_control` with `dry_run`).** The inputs of the Pi test bag `pred_unet_m_20261205_2041` (keyboard driving, 140 s) were replayed. The predictor ran with `unet_m_all` and that day's IMU A mounting (group chopsticks_b), and the control node ran at 20 ms with T_a 50/40/40 ms. When used, the prediction was a median 76 ms old (p95 114 ms), because of the command age plus inference. It was used in 93 % of the ticks; in the rest, the fallback ran. RMSE of the base rate fed forward for yaw (T_a 50 ms), against the IMU rate measured at t + T_a, in rad/s, gimbal frame G:
+
+| Axis | Live gyro (feedback-only) | Eq. (9), $K = 0$ | Anchored, $K = 1$ | Best $K$ |
+|---|---|---|---|---|
+| z (yaw) | 0.113 | **0.081** | 0.096 | 0.12 |
+| y_G = x_B (robot roll) | 0.016 | **0.012** | 0.017 | 0.16 |
+| x_G = −y_B (robot pitch) | 0.085 | 0.088 | **0.067** | 0.85 |
+
+- **Yaw, the main disturbance:** eq. (9) beats the measured rate by 29 %, and K = 0 is right.
+- **Robot pitch axis:** here the anchored form is better, unlike in the offline replay. The error of eq. (9) on this axis correlates with the yaw rate (slope 0.19). Possible causes are a remaining mounting error or a coupling that the network misses. On the hardware, `innovation_gain: [0, 1, 0]` (K on y_B only) is worth trying.
+- **The mounting matters.** The same bag replayed with the predictions recorded on the Pi used `unet_m`'s R_BA, 7.9° from that day's mounting. That made the robot-pitch prediction 65 % worse than the measured rate (error slope 0.33 against the yaw rate). After IMU A is remounted, ᴮR_A must be measured again before the prediction is used (ARCHITECTURE.md §5.3).
+
+**Proposed text, Sec. II-C, after eq. (10):**
+
+> Each joint uses its own actuation delay $T_{a,i}$, measured from the setpoint to the joint motion. When the newest prediction does not cover $t + T_{a,i}$, and in feedback-only operation, the newest gyroscope sample $\boldsymbol\omega^{\mathrm{gyr}}(t_s)$ replaces ${}^B\hat{\boldsymbol\omega}_{B/W}(t + T_{a,i})$ in (10). The comparison between the two modes therefore isolates the effect of the prediction.
+
+**Sections to adjust**
+
+| Location | Old | New (proposal) |
+|---|---|---|
+| Sec. II-C, first paragraph | "the feedforward input is the predicted base angular velocity at $t + T_a$" | "the feedforward input of joint $i$ is the predicted base angular velocity at $t + T_{a,i}$" |
+| Sec. II-C, eq. (10) | $\dot{\mathbf{q}}_{\mathrm{ff}} = -J^\#_\lambda\,{}^B\hat{\boldsymbol\omega}_{B/W}(t + T_a)$ | Per joint as above. Alternatively keep (10) and state it per joint in the text |
+| Sec. II-C, after eq. (10) | – | The proposed text above |
+| Table I, row $\hat{\boldsymbol\omega}$ | "Predicted base angular velocity at $t + T_a$" | "... at $t + T_{a,i}$ (per joint)". Optionally a new row $\boldsymbol\omega^{\mathrm{gyr}}$, "Measured base angular velocity (IMU gyroscope)", rad/s |
+| Table II, row $T_a$ | Actuation delay | "Actuation delay per joint, setpoint to joint motion" |
+| Fig. 2 | – | A path from the IMU gyro to the feedforward, with a switch "prediction / measured rate" |
+| Sec. II-D, second paragraph; Abstract | "compare prediction-assisted and feedback-only stabilization" | Unchanged wording. Feedback-only is now defined in Sec. II-C (measured base rate plus visual feedback) |
+
+**Still to check on the hardware:**
+- $T_{a,i}$ from setpoint to joint motion: `tools/gimbal_can/actuation_delay.py` on the `stab_*.csv` logs of imu_stab or on a `gimbal_control` bag. The 40–60 ms above are from base motion to joint motion, which also includes the IMU sample age and the loop period.
+- Prediction-assisted vs. feedback-only on the same scripted base motion (excitation sequences).
+- Whether $K > 0$ helps on the hardware, first on the robot's pitch axis (`innovation_gain: [0, 1, 0]`).

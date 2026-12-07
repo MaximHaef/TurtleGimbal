@@ -6,3 +6,4 @@ tools/sysid/sysid*
 data/
 runs/
 gimbal_datasheet/
+bags/*/export/

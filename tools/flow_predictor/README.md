@@ -9,12 +9,12 @@ Networks, dataset and training for the learned part of the disturbance predictor
 | `dit.py` | `DiT`: transformer with one token per prediction step, adaLN-Zero conditioning |
 | `regression.py` | `Regression`: deterministic baseline, same backbone trained with MSE (`train.py --objective mse`) |
 | `layers.py` | `VelocityNet` interface, `pack_context`, time and context embeddings |
-| `imu_mounting.py` | Estimates the IMU A mounting rotation ᴮR_A from the runs |
+| `imu_mounting.py` | Estimates the IMU A mounting rotation ᴮR_A from the runs; `--up gyro` on rough ground; `--group` for data where IMU A moved |
 | `dataset.py` | `load_run`, `make_windows`, `ResidualDataset`: contexts and residual targets from bag exports; split by run |
 | `train.py` | Training with validation, EMA weights, early stopping |
 | `evaluate.py` | RMSE, CRPS and interval coverage against the physical model and persistence |
 | `export_onnx.py` | Checkpoint → `src/gimbal_predictor/models/<name>/` (`model.onnx` + `model.yaml`) for the predictor node; checks ONNX Runtime against PyTorch |
-| `replay_weighting.py` | Offline replay of the proposal weighting (eqs. 8, 9, `gimbal_control/proposal_weighting.py`) against a deterministic checkpoint: error at t + T_a over the ticks of one predictor period |
+| `replay_weighting.py` | Offline replay of the proposal weighting (eqs. 8, 9, `gimbal_control/proposal_weighting.py`) against a deterministic checkpoint: error at t + T_a over the ticks of one predictor period. Method `anchored` = newest gyro + predicted change (Paper_changes.md §11) |
 | `test_flow_matching.py` | Shapes, gradients, determinism, and a toy bimodal learning test |
 | `test_regression.py` | Deterministic baseline: equal samples, same parameter count, learns a function |
 | `test_export.py` | Export matches PyTorch (U-Net, DiT, flow, MSE); the node's context (`gimbal_predictor/context.py`) equals `make_windows`; rejected windows |
@@ -54,6 +54,22 @@ One epoch of the default U-Net on three runs takes about 100 s on the 4-core lap
 | Residual | target − rollout, so prediction = rollout + residual |
 
 Windows outside the sequence, across an IMU gap > 30 ms or a command gap > 50 ms, or with odometry older than `state_timeout` are dropped; the counts are printed. The split is by run (default: train s1 s2 s3, validation s4, test s5), because neighbouring windows overlap. Δt, F, H and L are training settings, not decided values (ARCHITECTURE.md §5).
+
+**Several data folders.** `--data` takes several folders (e.g. `data/no_paper bags`). Runs are named by their full directory name, the start of it (`chopsticks_random_s4`), or a unique part (`s4`); a name that matches more than one run is an error. `evaluate.py` and `replay_weighting.py --runs` evaluate any checkpoint on chosen runs, so models trained on different splits can be compared on the same run.
+
+**Robot Pi clock errors.** `load_run` compares the stamps of `/odom` and IMU A with the bag receive time. If the robot Pi clock is off by more than 1 s (it was not synced, e.g. `chopsticks_random_s2`: 267 days), the robot Pi stamps are shifted onto the gimbal Pi clock; the dataset printout says so. Smaller offsets are left alone.
+
+**IMU A mounting groups.** IMU A moved on 2026-12-05, when it was re-wired: the gyro turn axis of the chopsticks runs is 3.9° (before) and 6.7° (after) away from the floor runs. `imu_a_mountings.yaml` holds one R_BA per group (`imu_mounting.py --up gyro --group`); `train.py --mounting imu_a_mountings.yaml --deploy-run <run>` rotates each run with its own R_BA and stores the mounting of `<run>` as the model's R_BA (the one the predictor node uses, replaceable by the node parameter `mounting_file`). Up comes from the gyro turn axis because the robot rests tilted on the chopsticks.
+
+```bash
+# floor + chopsticks, one R_BA per mounting group
+python3 tools/flow_predictor/train.py --data data/no_paper bags --mounting tools/flow_predictor/imu_a_mountings.yaml \
+  --deploy-run chopsticks_random_s4 --train-runs gimbal_floor_s1 ... chopsticks_random_s3 \
+  --val-runs gimbal_floor_s4 chopsticks_random_s4 --test-runs gimbal_floor_s5 chopsticks_random_s5 --out runs/unet_m_all
+python3 tools/flow_predictor/evaluate.py runs/unet_m_all/best.pt --data data/no_paper bags --runs chopsticks_random_s4
+```
+
+Exporting the chopsticks bags needs `rosbags` ≥ 0.9.20 (`Stores`): `pip install --user --upgrade rosbags "numpy<2"`.
 
 **Reading the evaluation:** the network should beat `physical` and `persistence`. The tables are also split by whether the command stays constant in the horizon, because a later command change cannot be known at t_k. With M samples, a perfect sampler covers slightly less than 50 % / 90 %; the ideal value is printed.
 

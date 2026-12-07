@@ -98,6 +98,9 @@ def metadata(name, checkpoint, ck, cfg, num_steps, imu_period, deterministic):
         'window': cfg.to_dict(),
         'imu_period': imu_period,
         'R_BA': np.asarray(ck['R_BA'], dtype=float).tolist(),
+        'R_BA_source': (f'mounting of run {ck["deploy_run"]} (training used one R_BA per mounting group); '
+                        'after remounting IMU A, measure it again and pass it with the node parameter mounting_file')
+        if ck.get('deploy_run') else 'the single mounting of the training runs',
         'context_dim': cfg.context_dim,
         'context_layout': f'[v_cmd, w_cmd] x {cfg.cmd_history} commands (oldest first), v (/odom), '
                           f'IMU A gyro in B x {cfg.history} samples (oldest first)',

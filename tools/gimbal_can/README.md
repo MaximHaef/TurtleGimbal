@@ -129,6 +129,7 @@ taken on 2026-12-04 is identical to that file.
 | `imu_a.py`, `imu_stab.py` | yes (`imu_stab`) | IMU A reader and the IMU stabilisation loop with optional image feedback (see below). |
 | `tag_check.py` | no | Offline: independent check of the stabilisation with an AprilTag (reference run + stabilisation run, see below). |
 | `sim_vision.py` | no | Offline test of IMU stabilisation + image feedback (gyro drift, camera translation, 15 fps, 0.1 s latency). |
+| `actuation_delay.py` | no | T_a per joint (setpoint → measured angle) from `stab_*.csv` logs or `gimbal_control` bags, for `actuation_delay` in `gimbal.yaml`. `python3 actuation_delay.py stab_*.csv` |
 | `kin_view.py` | no | Read-only web page on port 8081: encoder angles + IMU A through the gimbal kinematics (`src/gimbal_control/gimbal_control/kinematics.py`). See below. |
 
 ## Use (on the gimbal Pi)
@@ -259,6 +260,8 @@ Results on 2026-12-04:
 (`ImuA`), ᴮR_A, motor IDs and joint signs.
 
 ## Stabilisation from IMU A (step B, `imu_stab.py`)
+
+The ROS node `gimbal_control` (`src/gimbal_control/README.md`) now does the same in its `feedback_only` mode and adds the prediction in `prediction_assisted`; it reads IMU A from `imu_node` instead of the sensor.
 
 First use of the kinematics on the motors: feedforward only (eq. 10, no camera feedback). Every
 20 ms: ω_G from IMU A (base rate in the gimbal frame G) → rates of the enabled joints q̇_e = −J_e#_λ ω_G (`kinematics.py`, J_e = the

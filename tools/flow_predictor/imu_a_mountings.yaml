@@ -1,0 +1,115 @@
+groups:
+  floor:
+    runs:
+    - gimbal_floor_s1_20261130_1756
+    - gimbal_floor_s2_20261201_1634
+    - gimbal_floor_s3_20261130_1825
+    - gimbal_floor_s4_20261130_1836
+    - gimbal_floor_s5_20261201_1608
+    R_BA:
+    - - -0.9992479066725037
+      - 0.036152562528131336
+      - -0.014021884084135886
+    - - -0.019929755292246172
+      - -0.16863303662409174
+      - 0.9854773989356272
+    - - 0.03326298039278163
+      - 0.9850156806780223
+      - 0.16922672056682458
+    checks:
+      up_from: gyro
+      forward_gain: 1.1144664571683949
+      runs:
+      - run: gimbal_floor_s1_20261130_1756
+        up_deviation_deg: 1.455211890270063
+        forward_deviation_deg: 0.8084687642019059
+        gyro_yaw_axis_vs_up_deg: 0.06474126968912229
+        kobuki_lag_s: 0.04
+      - run: gimbal_floor_s2_20261201_1634
+        up_deviation_deg: 1.2587246937042442
+        forward_deviation_deg: 0.796082789296311
+        gyro_yaw_axis_vs_up_deg: 0.32780631049488435
+        kobuki_lag_s: 0.04
+      - run: gimbal_floor_s3_20261130_1825
+        up_deviation_deg: 1.3039184330453417
+        forward_deviation_deg: 1.7360283922499664
+        gyro_yaw_axis_vs_up_deg: 0.18778789664858506
+        kobuki_lag_s: 0.04
+      - run: gimbal_floor_s4_20261130_1836
+        up_deviation_deg: 1.1727674469331835
+        forward_deviation_deg: 1.1904346097071343
+        gyro_yaw_axis_vs_up_deg: 0.22001354415597096
+        kobuki_lag_s: 0.04
+      - run: gimbal_floor_s5_20261201_1608
+        up_deviation_deg: 1.318419111164873
+        forward_deviation_deg: 1.3643656470056005
+        gyro_yaw_axis_vs_up_deg: 0.10389830938153413
+        kobuki_lag_s: 0.04
+  chopsticks_a:
+    runs:
+    - chopsticks_s1_20261205_1857
+    - chopsticks_random_s1_20261205_1923
+    R_BA:
+    - - -0.9988178441556981
+      - 0.02818882664583691
+      - 0.039601821277499775
+    - - 0.032815267563408884
+      - -0.2100221320712909
+      - 0.9771457732881884
+    - - 0.0358618517495397
+      - 0.9772901790627798
+      - 0.20884882929174828
+    checks:
+      up_from: gyro
+      forward_gain: 1.1112753472198236
+      runs:
+      - run: chopsticks_s1_20261205_1857
+        up_deviation_deg: 1.6759749796831453
+        forward_deviation_deg: 1.2641025832279744
+        gyro_yaw_axis_vs_up_deg: 0.21848098009799316
+        kobuki_lag_s: 0.04
+      - run: chopsticks_random_s1_20261205_1923
+        up_deviation_deg: 1.2611550290720959
+        forward_deviation_deg: 1.1621387054954053
+        gyro_yaw_axis_vs_up_deg: 0.21848098009799316
+        kobuki_lag_s: 0.04
+  chopsticks_b:
+    runs:
+    - chopsticks_random_s2_20261205_1945
+    - chopsticks_random_s3_20261205_1957
+    - chopsticks_random_s4_20261205_2003
+    - chopsticks_random_s5_20261205_2009
+    R_BA:
+    - - -0.9999163082974019
+      - -0.012411343040158973
+      - 0.0036517071123894056
+    - - 0.006871251531002754
+      - -0.2703178705842739
+      - 0.9627466098331281
+    - - -0.01096185674477049
+      - 0.9626911277282674
+      - 0.2703805286813085
+    checks:
+      up_from: gyro
+      forward_gain: 1.0691709372047724
+      runs:
+      - run: chopsticks_random_s2_20261205_1945
+        up_deviation_deg: 0.9518243356497587
+        forward_deviation_deg: 0.3069570329090979
+        gyro_yaw_axis_vs_up_deg: 0.6434457166214177
+        kobuki_lag_s: 0.04
+      - run: chopsticks_random_s3_20261205_1957
+        up_deviation_deg: 1.6509251770871747
+        forward_deviation_deg: 0.4480827387682686
+        gyro_yaw_axis_vs_up_deg: 0.13327608039894234
+        kobuki_lag_s: 0.04
+      - run: chopsticks_random_s4_20261205_2003
+        up_deviation_deg: 1.263912232618227
+        forward_deviation_deg: 0.39701444665600416
+        gyro_yaw_axis_vs_up_deg: 0.29915857845856736
+        kobuki_lag_s: 0.04
+      - run: chopsticks_random_s5_20261205_2009
+        up_deviation_deg: 2.1261774376146265
+        forward_deviation_deg: 0.11486734984526163
+        gyro_yaw_axis_vs_up_deg: 0.3004897094681859
+        kobuki_lag_s: 0.05

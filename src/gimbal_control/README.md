@@ -19,7 +19,7 @@ It runs on a **software I2C bus** (`/dev/i2c-3`), not the Pi's hardware I2C. The
 | BOOT | open | **Never to GND**: low at reset starts the firmware-update mode |
 | RST | open | Touching it (or BOOT) resets the sensor. Insulate the open pins, or better tie RST to 3.3 V via ~10 kΩ |
 
-A second BNO08x (IMU B) can't share the bus at the same address. Either pull its ADR low (0x4A), or better, give it its own software bus (e.g. `bus=4` on GPIO5/6, pins 29/31), so one stalled sensor can't block the other.
+IMU B was dropped (Paper_changes.md §10). Should a second BNO08x ever be added, it can't share the bus at the same address. Either pull its ADR low (0x4A), or better, give it its own software bus (e.g. `bus=4` on GPIO5/6, pins 29/31), so one stalled sensor can't block the other.
 
 ### Pi setup (once)
 
@@ -109,3 +109,79 @@ CANable 2.0 with candleLight firmware, socketcan `can0` (`open_bus()`); motor ID
 
 Tests (simulated bus): `python3 -m pytest -p no:cacheprovider src/gimbal_control/test/test_jc2804.py`.
 Needs `python3-can` on the Pi; the tests use a stand-in when it is missing.
+
+## Control node (`control_node`)
+
+The control loop on the gimbal Pi (Paper_changes.md §9–§11, ARCHITECTURE.md §4.3). It is the ROS version of `tools/gimbal_can/imu_stab.py` with the prediction added. Modules (pure Python, tested without ROS or hardware):
+
+| Module | What |
+|---|---|
+| `lookahead.py` | The newest `/gimbal/prediction`: eq. (8) weights updated with each IMU A sample (also those that arrived before the prediction), weighted mean (eq. 9) at any time in the horizon |
+| `controller.py` | One tick: feedforward, limits, setpoint integration (eq. 11). Modes below |
+| `motors.py` | The three JC2804 motors in joint radians (IDs, signs, turn offset, follow-error abort) on top of `jc2804.py` |
+| `control_node.py` | ROS wrapper: subscriptions, loop thread, CAN, `/gimbal/control_state` |
+
+**Modes** (parameter `mode`, switchable at runtime: `ros2 param set /gimbal_control mode prediction_assisted`):
+
+- `feedback_only`: the joints cancel the live IMU A base rate, q̇ = −J#_λ ω_gyr(t_s). This is what `imu_stab.py` did on the hardware, and the baseline for the comparison.
+- `prediction_assisted`: joint i cancels the predicted base rate at t + T_a,i, the weighted mean of eq. (9). The parameter `innovation_gain` K adds K·(ω_gyr(t_s) − ω̂(t_s)). K = 0 is the paper's form and the default: the offline replay found it best for T_a ≥ 40 ms (Paper_changes.md §11). While the newest prediction does not reach t + T_a,i, the joint uses the live rate as in `feedback_only`. The 5 s log line shows how often the prediction was used.
+
+**In every tick:**
+- The rates are clipped to `rate_limit` (and `accel_limit`, if > 0) and integrated into the setpoints `q_ref`.
+- `q_ref` is kept within `joint_limits` and within `follow_limit` (e_max) of the measured angles, then sent over CAN.
+- IMU A older than `imu_timeout`: all joints hold.
+- No CAN reply, or a motor more than `follow_abort` from its target: the loop stops and the motors hold their last setpoint. Cut the 12 V to release them.
+- Visual feedback (q̇_fb) is not in the node yet; it is logged as 0.
+
+**Inputs:**
+- `/gimbal/imu_a` from `imu_node`. `gimbal.launch.py` starts `imu_node` too. Never run it together with `imu_stab.py`, `kin_view.py` or `gimbal_web.py`.
+- `/gimbal/prediction` from the predictor.
+- IMU A is rotated into B with the R_BA of the same `model` as the predictor (the launch argument `model:=` sets both), or with `mounting_file`. **Keep both nodes on the same R_BA.**
+
+**Output:** `/gimbal/control_state` (`gimbal_interfaces/GimbalControlState`) every tick, with all internal signals.
+
+**Parameters:** `gimbal_bringup/config/gimbal.yaml`. Two are TBD and must be set:
+- `control_period`: `imu_stab` used 0.02 s.
+- `actuation_delay`: T_a per joint, only needed for `prediction_assisted`. Measure it with `tools/gimbal_can/actuation_delay.py`.
+
+**Test without motors** (`dry_run: true`: no CAN; the measured angles are the setpoints). Replay a bag that has `/gimbal/imu_a` and `/gimbal/prediction` with sim time, in an isolated domain (`ROS_LOCALHOST_ONLY=1`, `ROS_DOMAIN_ID` ≠ 0):
+
+```bash
+ros2 run gimbal_control control_node --ros-args -r __node:=gimbal_control -p use_sim_time:=true \
+  -p control_period:=0.02 -p "actuation_delay:=[0.05, 0.04, 0.04]" -p mode:=prediction_assisted \
+  -p dry_run:=true -p model:=unet_m
+ros2 bag play <bag> --clock 200 --topics /gimbal/imu_a /gimbal/prediction
+```
+
+### Hardware checklist (gimbal Pi, done by you)
+
+Safety as for `imu_stab`:
+- Home the gimbal first.
+- Hands and cables clear; the camera USB cable needs slack for ±45° yaw.
+- 12 V switch within reach.
+- Add one joint at a time.
+- No `gimbal_web.py`, `imu_stab.py` or `kin_view.py` running (same CAN adapter and IMU).
+
+1. **T_a.** On the Pi, run `python3 ~/gimbal_can/actuation_delay.py ~/gimbal_can/stab_*.csv`, using the logs of the earlier `imu_stab` runs. Write the median per joint into `actuation_delay` in `gimbal.yaml` (order yaw, pitch, roll) and into ARCHITECTURE.md §5.3. Set `control_period: 0.02`. Rebuild (`colcon build --packages-select gimbal_bringup`).
+2. **Inputs.**
+   - chrony synced (`chronyc tracking`).
+   - `imu_a.calibration_file` set.
+   - The predictor's `model` / `mounting_file` match the current IMU A mounting (ARCHITECTURE.md §5.3: R_BA is to be measured again).
+3. **Yaw only, robot still.**
+   - Set `axes: [yaw]`, `mode: feedback_only`, then `ros2 launch gimbal_bringup gimbal.launch.py`.
+   - The log shows `control loop running` with angles near 0.
+   - Turn the robot slowly by hand: the camera should keep its heading, as with `imu_stab`.
+   - Stop with Ctrl-C: the motors keep holding.
+4. **All three joints.** Repeat with `axes: [yaw, pitch, roll]`, tilting the base gently by hand.
+5. **Prediction.**
+   - Drive the robot slowly with the keyboard node and run `ros2 param set /gimbal_control mode prediction_assisted`.
+   - The 5 s log line should show `prediction used` close to 100 % and about 20 predictions/s.
+   - Mean `compute` well below the period; no growing `overruns`.
+6. **Comparison run.** Play the same excitation sequence twice, once per mode, and record:
+   `ros2 bag record -s mcap /gimbal/control_state /gimbal/imu_a /gimbal/prediction /base_command /odom /cmd_vel`
+   Note which bag used which mode.
+7. **Afterwards.**
+   - Measure T_a again from the bags: `actuation_delay.py --bag <bag>`.
+   - Note the values and anything unexpected, such as jerky motion in the drivers' trapezoid mode (Paper_changes.md §9, "Still to check").
+
+Tests: `python3 -m pytest -p no:cacheprovider src/gimbal_control/test/` (`test_lookahead.py`, `test_controller.py`, `test_motors.py` cover the node's logic).
