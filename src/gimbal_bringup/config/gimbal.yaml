@@ -4,13 +4,14 @@
 predictor:
   ros__parameters:
     # predictor_period: TBD  # s
-    # Residual network: a folder in gimbal_predictor/models (unet_m, unet_s, unet_mse, ...), a path to a
+    # Residual network: a folder in gimbal_predictor/models (unet_m_all, unet_m, unet_s, unet_mse, ...), a path to a
     # model folder, or none (physical model only). Override at launch: model:=unet_s. See models/README.md.
-    model: unet_m
+    model: unet_m_all
     # num_samples: TBD       # M, flow models only (replay: 8 is nearly as good as 32; limited by Pi 4 inference time, T3)
     inference_threads: 2     # ONNX Runtime threads; keep the control loop's core free
     seed: -1                 # noise seed, -1 = random
     imu_topic: /gimbal/imu_a # calibrated IMU A (imu_node), as in the training data
+    mounting_file: ''        # IMU A R_BA from imu_mounting.py; '' = the model's (model.yaml). Set after remounting IMU A
     # With a model, the next values come from its model.yaml (training settings); set ones are ignored.
     # horizon_dt: TBD        # s, spacing of the predicted samples (= control period Δt)
     # horizon_steps: TBD     # F, number of predicted samples (T4: F·Δt ≥ predictor period + T_a + latency)

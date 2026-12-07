@@ -16,10 +16,9 @@ import json
 import sys
 from pathlib import Path
 
-import numpy as np
 import torch
 
-from dataset import CHANNELS, ResidualDataset, WindowConfig, find_runs
+from dataset import CHANNELS, ResidualDataset, WindowConfig, checkpoint_mounting, find_runs
 from train import build_model, pick_device
 
 REPORT_MS = [10, 50, 100, 150, 200]
@@ -106,8 +105,11 @@ def print_table(title, res, steps, dt):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     p.add_argument('checkpoint')
-    p.add_argument('--data', required=True, help='directory with the run directories')
+    p.add_argument('--data', required=True, nargs='+', help='one or more directories with run directories')
     p.add_argument('--split', choices=['val', 'test'], default='val')
+    p.add_argument('--mounting', help="IMU A mounting file (one R_BA or groups) instead of the checkpoint's")
+    p.add_argument('--runs', nargs='+', help="evaluate these runs instead of the checkpoint's split "
+                   '(e.g. to compare models trained on different splits on the same run)')
     p.add_argument('-M', '--num-samples', type=int, default=32, help='evaluation only (default %(default)s)')
     p.add_argument('-N', '--num-steps', type=int, default=10, help='evaluation only (default %(default)s)')
     p.add_argument('--stride', type=int, default=10,
@@ -117,8 +119,11 @@ def main(argv=None):
 
     device = pick_device(a.device)
     model, cfg, ck = load_checkpoint(a.checkpoint, device)
-    dirs = find_runs(a.data, ck['splits'][a.split])
-    ds = ResidualDataset(dirs, np.array(ck['R_BA']), cfg, verbose=True)
+    names = a.runs or ck['splits'][a.split]
+    dirs = find_runs(a.data, names)
+    if a.runs and any(d.name in ck['splits']['train'] for d in dirs):
+        print('WARNING: a run of --runs is in the training split of this checkpoint')
+    ds = ResidualDataset(dirs, checkpoint_mounting(ck, a.mounting), cfg, verbose=True)
     index = torch.arange(0, len(ds), a.stride)
     samples = sample_trajectories(model, ds, index, a.num_samples, a.num_steps, device)
 
@@ -127,14 +132,16 @@ def main(argv=None):
               'command constant in the horizon': const, 'command changes in the horizon': ~const}
     results = {k: metrics(samples, ds, index, m) for k, m in groups.items() if m.any()}
     steps = [s for s in (round(ms / 1e3 / cfg.dt) - 1 for ms in REPORT_MS) if 0 <= s < cfg.horizon]
-    print(f'{ck["model"]} ({ck.get("objective", "flow")}) epoch {ck["epoch"]}, split {a.split}, '
+    print(f'{ck["model"]} ({ck.get("objective", "flow")}) epoch {ck["epoch"]}, '
+          f'{"runs " + " ".join(d.name for d in dirs) if a.runs else "split " + a.split}, '
           f'M {a.num_samples}, N {a.num_steps}')
     for k, res in results.items():
         print_table(k, res, steps, cfg.dt)
     m = a.num_samples
     print(f'\nideal coverage with M = {m}: 50 % -> {ideal_coverage(0.5, m):.2f}, 90 % -> {ideal_coverage(0.9, m):.2f}')
 
-    out = Path(a.checkpoint).parent / f'metrics_{a.split}.json'
+    tag = '_'.join(d.name for d in dirs) if a.runs else a.split
+    out = Path(a.checkpoint).parent / f'metrics_{tag}.json'
     with open(out, 'w') as f:
         json.dump({'split': a.split, 'M': a.num_samples, 'N': a.num_steps, 'stride': a.stride, 'dt': cfg.dt,
                    'channels': CHANNELS, 'results': to_list(results)}, f)

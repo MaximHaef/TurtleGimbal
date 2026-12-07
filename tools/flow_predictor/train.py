@@ -20,7 +20,8 @@ from pathlib import Path
 import torch
 from torch.utils.data import DataLoader
 
-from dataset import ResidualDataset, default_config, load_mounting, split_runs
+from dataset import (ResidualDataset, default_config, find_runs, load_mounting, mounting_for, mounting_to_list,
+                     split_runs)
 from dit import DiT
 from flow_matching import FlowMatching
 from regression import Regression
@@ -109,8 +110,11 @@ def fit(model, train_set, val_set, args, device, on_best, log=print):
 
 def parser():
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    p.add_argument('--data', required=True, help='directory with the run directories')
-    p.add_argument('--mounting', help='default <data>/imu_a_mounting.yaml')
+    p.add_argument('--data', required=True, nargs='+', help='one or more directories with run directories')
+    p.add_argument('--mounting', help='default <first --data>/imu_a_mounting.yaml; a file with groups gives '
+                   'each run its own R_BA')
+    p.add_argument('--deploy-run', help='with a groups file: the run whose mounting is stored as the model\'s R_BA '
+                   '(the one the predictor node uses; replace it with a fresh measurement after remounting)')
     p.add_argument('--out', required=True, help='output directory')
     p.add_argument('--train-runs', nargs='+', default=['s1', 's2', 's3'])
     p.add_argument('--val-runs', nargs='+', default=['s4'])
@@ -150,10 +154,16 @@ def main(argv=None):
 
     cfg = default_config(dt=args.dt, horizon=args.horizon, history=args.history,
                          cmd_history=args.cmd_history)
-    R_BA = load_mounting(args.mounting or Path(args.data) / 'imu_a_mounting.yaml')
+    mounting = load_mounting(args.mounting or Path(args.data[0]) / 'imu_a_mounting.yaml')
     splits = split_runs(args.data, args.train_runs, args.val_runs, args.test_runs)
-    train_set = ResidualDataset(splits['train'], R_BA, cfg, verbose=True)
-    val_set = ResidualDataset(splits['val'], R_BA, cfg, verbose=True)
+    if isinstance(mounting, dict):
+        if not args.deploy_run:
+            raise SystemExit('--mounting has several mountings: name the deployed one with --deploy-run')
+        R_BA = mounting_for(mounting, find_runs(args.data, [args.deploy_run])[0].name)
+    else:
+        R_BA = mounting
+    train_set = ResidualDataset(splits['train'], mounting, cfg, verbose=True)
+    val_set = ResidualDataset(splits['val'], mounting, cfg, verbose=True)
     print(f'train {len(train_set)} windows, val {len(val_set)} windows, device {device}')
 
     net_args = {**args.net_args, 'dropout': args.dropout}
@@ -164,7 +174,8 @@ def main(argv=None):
     def save(ema, epoch, val):
         torch.save({'state_dict': {k: v.cpu() for k, v in ema.state_dict().items()},
                     'model': args.model, 'objective': args.objective, 'net_args': net_args, 'window': cfg.to_dict(),
-                    'R_BA': R_BA.tolist(), 'splits': {k: [str(d.name) for d in v] for k, v in splits.items()},
+                    'R_BA': R_BA.tolist(), 'mounting': mounting_to_list(mounting), 'deploy_run': args.deploy_run,
+                    'splits': {k: [str(d.name) for d in v] for k, v in splits.items()},
                     'args': vars(args), 'epoch': epoch, 'val_loss': val}, out / 'best.pt')
 
     rows = fit(model, train_set, val_set, args, device, save, log=lambda s: print(s, flush=True))

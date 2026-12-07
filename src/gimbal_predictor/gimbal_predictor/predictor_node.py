@@ -73,6 +73,8 @@ class PredictorNode(Node):
         self.declare_parameter('inference_threads', 2)                      # ONNX Runtime intra-op threads
         self.declare_parameter('seed', -1)                                  # noise seed, -1 = random
         self.declare_parameter('imu_topic', '/gimbal/imu_a')                # calibrated IMU A, sensor frame
+        # IMU A mounting R_BA: '' = the model's (model.yaml), or a YAML file of imu_mounting.py with R_BA.
+        self.declare_parameter('mounting_file', '')
 
         period = self.param('predictor_period')
         self.command_timeout = self.param('command_timeout')
@@ -137,6 +139,9 @@ class PredictorNode(Node):
             self.num_samples = self.param('num_samples')
             if self.num_samples < 1:
                 raise ValueError('num_samples must be >= 1')
+        mounting_file = self.param('mounting_file').strip()
+        if mounting_file:
+            model.use_mounting_file(mounting_file)
         seed = self.param('seed')
         self.rng = np.random.default_rng(None if seed < 0 else seed)
         return model
@@ -157,7 +162,7 @@ class PredictorNode(Node):
             return 'model none (physical only, start state from the Kobuki gyro)'
         m = self.model
         kind = 'deterministic' if m.deterministic else f'flow, N {m.meta["num_steps"]}, M {self.num_samples}'
-        return f'model {m.name!r} ({m.meta["model"]}, {kind}) from {m.directory}'
+        return f'model {m.name!r} ({m.meta["model"]}, {kind}) from {m.directory}, R_BA from {m.R_BA_source}'
 
     # ---------------------------------------------------------------- inputs
 

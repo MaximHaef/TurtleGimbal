@@ -51,7 +51,7 @@ The commands assume the workspace is `~/TurtleGimbal`; use the real path if it d
     ros2 run gimbal_predictor bench_models --help | head -3
     ```
 
-    The first command lists `README.md dit dit_mse unet unet_m unet_mse unet_s`; the other two print text without errors.
+    The first command lists `README.md dit dit_mse unet unet_m unet_m_all unet_mse unet_s`; the other two print text without errors.
 - [ ] Run the predictor tests (about 1 minute). They load every model with ONNX Runtime:
 
     ```bash
@@ -114,13 +114,13 @@ P=install/gimbal_bringup/share/gimbal_bringup/config/gimbal.yaml
     ```
 
     In another terminal, `ros2 topic hz /gimbal/imu_a` shows about 100 Hz. If `imu_node` prints errors or 0 Hz, stop here and note the message.
-- [ ] 3. Terminal B, predictor with the default model `unet_m`, M = 8, every 50 ms:
+- [ ] 3. Terminal B, predictor with the default model `unet_m_all`, M = 8, every 50 ms:
 
     ```bash
     ros2 run gimbal_predictor predictor_node --ros-args -r __node:=predictor --params-file $P -p predictor_period:=0.05 -p num_samples:=8
     ```
 
-    The first line says `model 'unet_m' (unet, flow, N 4, M 8)`. A few warnings in the first second (`fewer than 15 commands`) are normal.
+    The first line says `model 'unet_m_all' (unet, flow, N 4, M 8)`. A few warnings in the first second (`fewer than 15 commands`) are normal.
 - [ ] 4. Terminal C, robot standing still:
     - `ros2 topic hz /gimbal/prediction`: note the rate. 20 Hz means inference fits in 50 ms; a lower rate means it takes longer (terminal B then also warns `inference took ... ms`).
     - `ros2 topic echo /gimbal/prediction --field inference_time`: note typical values (seconds).
@@ -175,7 +175,7 @@ Compare three models on the same driving: `unet_m` (default), `unet_s` (smaller,
 | `No module named 'onnxruntime'` | Not installed for this user | Repeat the `pip install --user` step as the same user that runs ROS |
 | numpy import error, or `numpy` prints `2.x` | pip upgraded numpy | `pip install --user "numpy<2"` |
 | `parameter 'predictor_period' is not set` (or `num_samples`) | A `-p` argument is missing | Copy the predictor command again in full |
-| `no model 'X'` | Typo in the model name, or not built | Names: `unet_m`, `unet_s`, `unet_mse`; rebuild `gimbal_predictor` |
+| `no model 'X'` | Typo in the model name, or not built | Names: `unet_m_all`, `unet_m`, `unet_s`, `unet_mse`; rebuild `gimbal_predictor` |
 | `no current /base_command` | No commands from the robot Pi | `ros2 topic hz /base_command`; check the cable and that `FASTRTPS_DEFAULT_PROFILES_FILE` is set (`echo $FASTRTPS_DEFAULT_PROFILES_FILE`, see [NETWORK.md](../../NETWORK.md) §3) |
 | `no context: fewer than 30 IMU A samples` | `imu_node` not running | Start it (terminal A) and check `ros2 topic hz /gimbal/imu_a` |
 | `no context: newest IMU A sample more than 0.03 s before t_k` | Clocks of the two Pis not synced, or IMU A stalled | `chronyc tracking` on both Pis; check the `imu_node` output |

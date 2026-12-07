@@ -12,7 +12,8 @@ Folders are installed by `colcon build` (`setup.py`), so rebuild `gimbal_predict
 
 | Folder | Network | Objective | Yaw RMSE at t + T_a | Laptop, 1 thread | Notes |
 |---|---|---|---|---|---|
-| `unet_m` | U-Net, 0.42 M | flow matching, N = 4 | **0.037** / 0.046 | 8.9 ms (M = 8) | Default in `gimbal.yaml`. Pi 4 estimate 45–90 ms at M = 8: check with `bench_models` |
+| `unet_m_all` | U-Net, 0.42 M | flow matching, N = 4 | see below | 8.9 ms (M = 8) | **Default in `gimbal.yaml`.** `unet_m` trained on floor + chopsticks; same size, so the same Pi time (40 ms) |
+| `unet_m` | U-Net, 0.42 M | flow matching, N = 4 | **0.037** / 0.046 | 8.9 ms (M = 8) | Floor only. Measured 40 ms on the Pi 4 at M = 8 |
 | `unet_s` | U-Net, 0.13 M | flow matching, N = 4 | 0.040 / 0.048 | 4.3 ms (M = 8) | Fallback if `unet_m` is too slow on the Pi |
 | `unet_mse` | U-Net, 2.4 M | deterministic (MSE) | 0.042 / 0.050 | 2.6 ms | One candidate (M = 1); safe choice for the Pi |
 | `unet` | U-Net, 2.4 M | flow matching, N = 10 | 0.036 / 0.046 (M = 8, N = 4) | 89 ms (M = 8) | Too slow for the Pi 4 (estimate 0.4–0.9 s); reference |
@@ -21,7 +22,14 @@ Folders are installed by `colcon build` (`setup.py`), so rebuild `gimbal_predict
 
 Yaw RMSE in rad/s: offline replay of eq. 8 weighting (`tools/flow_predictor/replay_weighting.py`) on the validation run s4, M = 8, N = 4, for predictor period 50 ms / T_a 20 ms and 100 ms / 50 ms. Physical model alone: 0.086 / 0.106. Each folder has the evaluation and replay reports it was exported with.
 
-All: `runs/<name>/best.pt` of 2026-12-05, trained on s1–s3, validated on s4, Δt = 10 ms, F = 20, H = 30, L = 15. `unet_m` and `unet_s` were trained for up to 120 epochs (`runs/unet_m`, `runs/unet_s_long`); their sizes are in `model.yaml` (`source.net_args`) and in `tools/flow_predictor/README.md`. A small DiT (0.21 M, `runs/dit_s_long`) was not exported: it did not beat `unet_mse` at 100 ms / 50 ms.
+`unet_m_all` (2026-12-07) was trained on floor s1–s3 and chopsticks_s1 + chopsticks_random s1–s3, validated on floor s4 + chopsticks_random s4, with one IMU A mounting per mounting group (`tools/flow_predictor/imu_a_mountings.yaml`; IMU A moved during the chopsticks session). Its `R_BA` is the mounting of chopsticks_random_s4. Yaw RMSE on the held-out test runs (s5, same replay settings):
+
+| Test run | `unet_m_all` | `unet_m` (floor only) | flow on chopsticks only | deterministic (MSE), all data | Physical model |
+|---|---|---|---|---|---|
+| gimbal_floor_s5 | **0.040** / **0.049** | 0.042 / 0.050 | 0.050 / 0.059 | 0.049 / 0.057 | 0.090 / 0.119 |
+| chopsticks_random_s5 | **0.062** / **0.105** | 0.083 / 0.114 | 0.065 / 0.110 | 0.073 / 0.109 | 0.134 / 0.163 |
+
+The other models: `runs/<name>/best.pt` of 2026-12-05, trained on s1–s3, validated on s4, Δt = 10 ms, F = 20, H = 30, L = 15. `unet_m` and `unet_s` were trained for up to 120 epochs (`runs/unet_m`, `runs/unet_s_long`); their sizes are in `model.yaml` (`source.net_args`) and in `tools/flow_predictor/README.md`. A small DiT (0.21 M, `runs/dit_s_long`) was not exported: it did not beat `unet_mse` at 100 ms / 50 ms.
 
 ## Folder contents
 
@@ -52,7 +60,8 @@ The export checks ONNX Runtime against PyTorch (max error < 1e-4 rad/s) and refu
 **Conditions the model depends on:**
 - **Clocks:** IMU A (gimbal Pi stamps) is compared with t_k (robot Pi stamp), as in the training data, so chrony must be running (T5). Without sync, the context is rejected ("newest IMU A sample more than … before t_k") or silently shifted.
 - **IMU A rate:** the history is taken by sample index. `report_interval` must be the training value (`imu_period`, 10 ms); the node warns if the measured period differs by more than 20 %.
-- **IMU A topic and calibration:** `/gimbal/imu_a` with the same `calibration_file` as during data collection. Retrain (and export) after remounting IMU A, since `R_BA` is part of the model.
+- **IMU A topic and calibration:** `/gimbal/imu_a` with the same `calibration_file` as during data collection.
+- **IMU A mounting:** the context is IMU A rotated into B with `R_BA` from `model.yaml` (`R_BA_source` says which run it comes from). After IMU A is remounted or moved, measure the mounting again (`tools/flow_predictor/imu_mounting.py --up gyro` on a short run with turns) and pass the file with the node parameter `mounting_file`; no retraining is needed. IMU A moved on 2026-12-05 (ARCHITECTURE.md §5.3).
 
 ## Dependencies on the gimbal Pi
 

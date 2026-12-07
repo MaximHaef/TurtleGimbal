@@ -35,7 +35,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from dataset import CHANNELS, find_runs, load_run, make_windows, pack_context
+from dataset import CHANNELS, checkpoint_mounting, find_runs, load_run, make_windows, mounting_for, pack_context
 from evaluate import load_checkpoint, sample_trajectories
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'src' / 'gimbal_control'))
@@ -177,10 +177,13 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     p.add_argument('--flow', required=True, help='flow-matching checkpoint')
     p.add_argument('--det', required=True, help='deterministic checkpoint (--objective mse)')
-    p.add_argument('--data', required=True)
+    p.add_argument('--data', required=True, nargs='+', help='one or more directories with run directories')
     p.add_argument('--split', choices=['val', 'test'], default='val')
+    p.add_argument('--runs', nargs='+', help="use these runs instead of the flow checkpoint's split; the two "
+                   'checkpoints may then come from different splits')
     p.add_argument('--period-ms', type=float, nargs='+', default=[50, 100], help='predictor period(s)')
     p.add_argument('--lead-ms', type=float, nargs='+', default=[20, 50, 100], help='T_a value(s)')
+    p.add_argument('--mounting', help="IMU A mounting file (one R_BA or groups) instead of the flow checkpoint's")
     p.add_argument('--p0', type=float, help='(rad/s)^2')
     p.add_argument('--p1', type=float, help='(rad/s)^2 per step')
     p.add_argument('--tune', action='store_true', help='grid search p0, p1 on this split (val only)')
@@ -198,13 +201,22 @@ def main(argv=None):
     det, cfg_d, ck_d = load_checkpoint(a.det, torch.device('cpu'))
     if ck.get('objective', 'flow') != 'flow' or ck_d.get('objective') != 'mse':
         raise SystemExit('--flow needs a flow-matching and --det a deterministic checkpoint')
-    if cfg != cfg_d or ck['R_BA'] != ck_d['R_BA'] or ck['splits'] != ck_d['splits']:
-        raise SystemExit('the two checkpoints use different windows, mounting or splits')
+    if cfg != cfg_d:
+        raise SystemExit('the two checkpoints use different windows')
+    if ck.get('mounting', ck['R_BA']) != ck_d.get('mounting', ck_d['R_BA']) and not a.mounting:
+        raise SystemExit('the two checkpoints use different IMU A mountings: give --mounting for both')
+    if ck['splits'] != ck_d['splits'] and not a.runs:
+        raise SystemExit('the two checkpoints use different splits: compare them on the same runs with --runs')
     dt = cfg.dt
     periods = [round(x / 1e3 / dt) for x in a.period_ms]
     leads = [round(x / 1e3 / dt) for x in a.lead_ms]
 
-    runs = [load_run(d, np.array(ck['R_BA'])) for d in find_runs(a.data, ck['splits'][a.split])]
+    dirs = find_runs(a.data, a.runs or ck['splits'][a.split])
+    for c, which in ((ck, '--flow'), (ck_d, '--det')):
+        if a.runs and any(d.name in c['splits']['train'] for d in dirs):
+            print(f'WARNING: a run of --runs is in the training split of {which}')
+    mounting = checkpoint_mounting(ck, a.mounting)
+    runs = [load_run(d, mounting_for(mounting, d.name)) for d in dirs]
     data = collect(runs, flow, det, cfg, a)
     if a.tune:
         print('tuning p0, p1 (flow eq.8, angular-velocity MSE)')

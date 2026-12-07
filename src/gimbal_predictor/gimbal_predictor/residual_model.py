@@ -52,6 +52,7 @@ class ResidualModel:
         self.tau_v, self.tau_omega = float(w['tau_v']), float(w['tau_omega'])
         self.spec = ContextSpec.from_window(w)
         self.R_BA = np.array(self.meta['R_BA'], dtype=float)
+        self.R_BA_source = 'model.yaml'
         self.imu_period = float(self.meta['imu_period'])
 
         opts = ort.SessionOptions()
@@ -66,6 +67,14 @@ class ResidualModel:
         if inputs['context'][1] != self.spec.context_dim:
             raise ValueError(f'{self.directory}: graph context size {inputs["context"][1]}, '
                              f'model.yaml gives {self.spec.context_dim}')
+
+    def use_mounting_file(self, path):
+        """Replace R_BA by the one in a YAML file of imu_mounting.py (key R_BA), e.g. after remounting IMU A."""
+        with open(path) as f:
+            R = np.array(yaml.safe_load(f)['R_BA'], dtype=float)
+        if R.shape != (3, 3) or not np.allclose(R @ R.T, np.eye(3), atol=1e-3) or np.linalg.det(R) < 0:
+            raise ValueError(f'{path}: R_BA is not a rotation matrix')
+        self.R_BA, self.R_BA_source = R, str(path)
 
     def sample(self, context, noise=None):
         """Residual trajectories (M, F, 3) [rad/s] for one context (d_c,).

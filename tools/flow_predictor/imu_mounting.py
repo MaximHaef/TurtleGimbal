@@ -2,11 +2,17 @@
 """Estimate the IMU A mounting rotation R_BA (sensor -> base frame B) from data-collection runs.
 
     python3 tools/flow_predictor/imu_mounting.py data/no_paper
+    python3 tools/flow_predictor/imu_mounting.py data/no_paper bags --up gyro \
+        --runs chopsticks_random_s2 chopsticks_random_s3 --group chopsticks_b --out imu_a_mountings.yaml
 
-Up is the accelerometer direction in the first and last rest (assumes a level
-floor, averaged over the runs). Forward is the direction in which the sensor
-measures the forward acceleration dv/dt of the wheel odometry. IMU A must not be
-remounted between the runs. Writes <data_dir>/imu_a_mounting.yaml.
+Up (z of B) is, with --up rest (default), the accelerometer direction in the
+first and last rest (assumes a level floor, averaged over the runs); with
+--up gyro, the axis about which the IMU A gyro turns when the Kobuki gyro
+reports a yaw rate (averaged over the runs). Use gyro when the robot may rest
+tilted (rough ground). Forward is the direction in which the sensor measures
+the forward acceleration dv/dt of the wheel odometry. IMU A must not be
+remounted between the runs. Writes <first data_dir>/imu_a_mounting.yaml, or with
+--group one entry of a file with several mountings (dataset.load_mounting).
 The lever arm r_A is not estimated.
 """
 import argparse
@@ -17,7 +23,7 @@ import numpy as np
 import yaml
 from scipy.signal import butter, sosfiltfilt
 
-from dataset import _csv, find_runs, load_run, unique_stamps
+from dataset import _csv, find_runs, load_run, robot_clock_offset, unique_stamps
 
 DT = 0.01         # s, common grid
 CUTOFF = 1.5      # Hz. Above, the base sways at 5-10 Hz and the odometry lag is ambiguous by one sway period
@@ -79,16 +85,25 @@ def angle(a, b):
     return float(np.degrees(np.arccos(np.clip(a @ b / np.linalg.norm(a) / np.linalg.norm(b), -1, 1))))
 
 
-def estimate(runs, kobuki):
-    """runs: load_run dicts in the sensor frame; kobuki: [(t, w)] per run. Returns (R_BA, checks)."""
+def estimate(runs, kobuki, up_from='rest'):
+    """runs: load_run dicts in the sensor frame; kobuki: [(t, w)] per run. Returns (R_BA, checks).
+
+    up_from: 'rest' (gravity at rest) or 'gyro' (gyro axis that turns with the Kobuki yaw rate).
+    """
+    if up_from not in ('rest', 'gyro'):
+        raise ValueError(f'unknown up_from {up_from!r}')
     rest = [np.mean(rest_directions(r), axis=0) for r in runs]
     up = np.mean(rest, axis=0)
     up /= np.linalg.norm(up)
     regs = [regression(*resample(r, *k), up) for r, k in zip(runs, kobuki)]
+    if up_from == 'gyro':
+        axes = [a if a @ up > 0 else -a for a in (r[3] for r in regs)]
+        up = np.mean(axes, axis=0)
+        up /= np.linalg.norm(up)
     coef = np.linalg.lstsq(np.concatenate([r[0] for r in regs]),
                            np.concatenate([r[1] for r in regs]), rcond=None)[0]
     R = rotation(up, coef[0])
-    checks = {'forward_gain': float(R[0] @ coef[0]), 'runs': []}   # 1 if dv/dt and accelerometer agree
+    checks = {'up_from': up_from, 'forward_gain': float(R[0] @ coef[0]), 'runs': []}   # gain 1: dv/dt and acc agree
     for r, g, (X, Y, lag, axis) in zip(runs, rest, regs):
         f = np.linalg.lstsq(X, Y, rcond=None)[0][0]
         checks['runs'].append({'run': r['name'], 'up_deviation_deg': angle(g, up),
@@ -111,18 +126,24 @@ def warnings(checks):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    p.add_argument('data_dir', help='directory with the run directories')
+    p.add_argument('data_dir', nargs='+', help='one or more directories with run directories')
     p.add_argument('--runs', nargs='+', help='runs to use (default: all)')
-    p.add_argument('--out', help='default <data_dir>/imu_a_mounting.yaml')
+    p.add_argument('--up', choices=['rest', 'gyro'], default='rest',
+                   help='z of B from gravity at rest, or from the gyro turn axis (rough ground)')
+    p.add_argument('--group', help='write this mounting as group GROUP into --out (file with several mountings)')
+    p.add_argument('--out', help='default <first data_dir>/imu_a_mounting.yaml')
     a = p.parse_args(argv)
+    if a.group and not a.out:
+        raise SystemExit('--group needs --out')
 
-    names = a.runs or sorted(d.name for d in Path(a.data_dir).iterdir() if (d / 'metadata.yaml').exists())
+    names = a.runs or sorted(d.name for dd in a.data_dir for d in Path(dd).iterdir()
+                             if (d / 'metadata.yaml').exists())
     dirs = find_runs(a.data_dir, names)
     kobuki = []
     for d in dirs:
         k = _csv(d, 'sensors_imu_data').sort_values('t_stamp', kind='stable')
-        kobuki.append((k['t_stamp'].to_numpy(), k['gyro_z'].to_numpy()))
-    R, checks = estimate([load_run(d) for d in dirs], kobuki)
+        kobuki.append((k['t_stamp'].to_numpy() - robot_clock_offset(d), k['gyro_z'].to_numpy()))
+    R, checks = estimate([load_run(d) for d in dirs], kobuki, a.up)
 
     print('R_BA (rows: x forward, y left, z up of B in the sensor frame)')
     print(np.array2string(R, precision=4, suppress_small=True))
@@ -134,9 +155,15 @@ def main(argv=None):
     for w in warnings(checks):
         print(f'WARNING: {w}')
 
-    out = Path(a.out) if a.out else Path(a.data_dir) / 'imu_a_mounting.yaml'
+    out = Path(a.out) if a.out else Path(a.data_dir[0]) / 'imu_a_mounting.yaml'
+    if a.group:
+        doc = yaml.safe_load(out.read_text()) if out.exists() else {}
+        doc = doc if 'groups' in doc else {'groups': {}}
+        doc['groups'][a.group] = {'runs': [d.name for d in dirs], 'R_BA': R.tolist(), 'checks': checks}
+    else:
+        doc = {'R_BA': R.tolist(), 'checks': checks}
     with open(out, 'w') as f:
-        yaml.safe_dump({'R_BA': R.tolist(), 'checks': checks}, f, sort_keys=False)
+        yaml.safe_dump(doc, f, sort_keys=False)
     print(out)
     return 0
 
