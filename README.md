@@ -33,7 +33,7 @@ keyboard / excitation ──/cmd_vel──► base_command (robot Pi) ──► 
                                                            (slow clock)                              (fast, fixed rate)
                                                                                                        ▲   ▲
                                                                         IMU A (imu_node, /gimbal/imu_a)┘   │
-                                                                       camera ──► vision ──orientation error┘
+                                                                     camera ──► vision ──/gimbal/tag (AprilTag)┘
 ```
 
 | Node | Package | Where | What it does |
@@ -45,8 +45,8 @@ keyboard / excitation ──/cmd_vel──► base_command (robot Pi) ──► 
 | Node | Package | What it does | Timing |
 |---|---|---|---|
 | `predictor` | `gimbal_predictor` | Takes the latest command and recent IMU A history, rolls out the physical model of the robot (paper eqs. 4–6) and adds learned residuals from the flow-matching network (eq. 7). Publishes M candidate future trajectories of the base angular velocity. | Slower than the control loop. Separate process so inference never blocks control. |
-| `gimbal_control` | `gimbal_control` | Weights the candidates by how well they match IMU A (eq. 8), takes the weighted prediction one actuation delay ahead (eq. 9), turns it into feedforward joint rates (eq. 10), limits them and integrates them into position setpoints for the motors (eq. 11). `feedback_only` uses the live IMU A rate instead of the prediction, and so does `prediction_assisted` while no prediction is valid. Visual feedback is not wired yet. See [src/gimbal_control/README.md](src/gimbal_control/README.md). Stops the motors safely on any fault. | Fixed rate with period Δt. |
-| `vision` | `gimbal_vision` | Computes the camera orientation error from images and publishes it with the image timestamp. | Once per camera frame. |
+| `gimbal_control` | `gimbal_control` | Weights the candidates by how well they match IMU A (eq. 8), takes the weighted prediction one actuation delay ahead (eq. 9), turns it into feedforward joint rates (eq. 10), limits them and integrates them into position setpoints for the motors (eq. 11). `feedback_only` uses the live IMU A rate instead of the prediction, and so does `prediction_assisted` while no prediction is valid. Both modes add the image feedback from the AprilTag. See [src/gimbal_control/README.md](src/gimbal_control/README.md). Stops the motors safely on any fault. | Fixed rate with period Δt. |
+| `vision` | `gimbal_vision` | Reads the camera, finds the AprilTag and publishes its offset from the image centre on `/gimbal/tag`. `gimbal_control` turns it into the image feedback on yaw and pitch. See [src/gimbal_vision/README.md](src/gimbal_vision/README.md). | Up to 15 processed frames per second. |
 
 The `mode` parameter of `gimbal_control` switches between `feedback_only` and `prediction_assisted` at runtime, so we can compare the two controllers on the same run:
 

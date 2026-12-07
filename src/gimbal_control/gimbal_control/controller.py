@@ -9,7 +9,7 @@ the robot frame B; the kinematics work in the gimbal base frame G (ω_G = ᴳR_B
                           paper's eq. (9); K = 1 anchors the prediction on the live gyro.
                           Falls back to feedback_only when the prediction does not cover t + T_a,i.
     q̇_ff,i = −[J#_λ ᴳR_B ω_ff,i]_i     J: columns of J^G_ω(q_ref) for the enabled joints
-    q̇_fb = 0                            visual feedback is not in this node yet
+    q̇_fb                                image feedback on yaw and pitch (vision_feedback.py, §12), given
     q̇_cmd = q̇_ff + q̇_fb, clipped to the rate limit (and the acceleration limit, if set)
     q_ref ← clip(q_ref + dt·q̇_cmd, ±q_limit), kept within e_max of the measured q   (eq. 11)
 
@@ -120,9 +120,10 @@ class Controller:
                                  f'outside ±{np.degrees(cfg.q_limit[i]):.0f} deg')
         self.q_dot_prev = np.zeros(3)
 
-    def step(self, t, dt, mode, imu, lookahead, q_meas):
+    def step(self, t, dt, mode, imu, lookahead, q_meas, q_dot_fb=None):
         """One tick. imu: (t_s, omega_B) or None (stale); lookahead: Lookahead or None;
-        q_meas: measured joint angles (3,). Returns Signals; self.q_ref is the new setpoint."""
+        q_meas: measured joint angles (3,); q_dot_fb: feedback rates (3,) or None (zero), used for
+        the enabled joints in both modes. Returns Signals; self.q_ref is the new setpoint."""
         if dt <= 0:
             raise ValueError('dt must be > 0')
         if mode not in MODES:
@@ -155,6 +156,8 @@ class Controller:
                         sig.omega_ff[i] = w_G
                         q_dot_ff[i] = (P @ w_G)[k]
         sig.q_dot_ff = q_dot_ff
+        if q_dot_fb is not None:
+            sig.q_dot_fb[idx] = np.asarray(q_dot_fb, dtype=float)[idx]
 
         cmd = np.zeros(3)
         if sig.imu_valid:

@@ -30,11 +30,11 @@ The robot base is a Kobuki (TurtleBot 2). Its velocity command is the body veloc
 │  ┌───────────────▼─ gimbal_control node (real-time thread, Δt) ─────┐ │
 │  │ IMU A (gyro) ───────► proposal weights (8)                       │ │
 │  │                      weighted mean at t + T_a (9)                │ │
-│  │ IMU A rate, e_R ────► q̇_ff, q̇_fb, Limit (10) ──► motor driver    │ │
+│  │ IMU A rate, tag ────► q̇_ff, q̇_fb, Limit (10) ──► motor driver    │ │
 │  │ publishes internal signals for logging                           │ │
 │  └───────────────▲──────────────────────────────────────────────────┘ │
-│                  │ /gimbal/orientation_error (e_R + image stamp)      │
-│  ┌───────────────┴─ camera driver + vision node ────────────────────┐ │
+│                  │ /gimbal/tag (AprilTag offset + exposure stamp)     │
+│  ┌───────────────┴─ vision node (camera + AprilTag) ────────────────┐ │
 │  └──────────────────────────────────────────────────────────────────┘ │
 └───────────────────────────────────────────────────────────────────────┘
 ```
@@ -132,15 +132,15 @@ Any other machine can drive the robot by publishing `/cmd_vel`; only one source 
 - Updates the proposal weights of the newest prediction with each IMU A gyro sample (eq. 8, log domain), including samples that arrived before the prediction.
 - `feedback_only`: feedforward from the live IMU A rate, q̇_ff = −J#_λ ω_gyr(t_s) (what `tools/gimbal_can/imu_stab.py` does). `prediction_assisted`: the weighted mean at t + T_a,i per joint (eq. 9, Paper_changes.md §11), with the live rate as fallback while the prediction does not cover t + T_a,i. Optional innovation gain K (default 0 = eq. 9).
 - Computes the joint rates with the damped pseudo-inverse of the Jacobian (eqs. 2, 10), limits rate (and acceleration, optional), integrates them into position setpoints within the joint limits and within e_max of the measured angles (eq. 11), and sends them over CAN.
-- q̇_fb (visual feedback) is still zero: the `vision` node is a stub; the AprilTag feedback exists only in `tools/gimbal_can`.
+- q̇_fb: image feedback on yaw and pitch from the AprilTag offset on `/gimbal/tag` (`vision_feedback.py`, ported unchanged from `tools/gimbal_can/imu_stab.py`; Paper_changes.md §12), in both modes, with the tracking calibration J (`tag_calibration_file`). Roll gets no feedback.
 - Publishes every tick on `/gimbal/control_state` (`GimbalControlState`): ω_gyr, ω̂, the ω fed forward per joint, q, q_ref, q̇_imu, q̇_ff, q̇_fb, q̇_cmd, prediction age, effective sample size, compute and CAN time.
 - Safe stop: on a CAN or follow-error fault the loop stops and the motors hold their last setpoint; IMU A stale → all joints hold.
 
 ### 4.4 Vision node
 
-- Takes images from the camera driver (`v4l2_camera` / `usb_cam`, or `camera_ros` for the Pi Camera Module).
-- Computes the orientation error e_R = Log(ᶜR_Cd)^∨ and publishes it with the image timestamp.
-- Starts with static, distant scenes or rotation-dominant motion, as in the paper.
+- **Implemented** (`gimbal_vision`, ported from `tools/gimbal_can/gimbal_web.py`; `src/gimbal_vision/README.md`): reads the USB camera itself (V4L2, MJPG 1280x720, found by name), processes at most 15 fps at 960x540 (the size the tracking calibration was measured at), finds tag36h11 AprilTags on a half-size image and publishes the largest one on `/gimbal/tag` (`TagObservation`: offset from the image centre in px, corners), also for frames without a tag. Stamp = grab time − 50 ms (exposure).
+- Not the paper's e_R: the feedback is image-based on the tag offset, yaw and pitch only (Paper_changes.md §12). The tag must be fixed in the scene; translation of the camera shows up as an offset that the feedback also removes.
+- Optional annotated JPEG on `/gimbal/camera/annotated/compressed` (`publish_image`) for viewing.
 
 ### 4.5 Offline tools (not on the Pi)
 
@@ -163,7 +163,7 @@ Any other machine can drive the robot by publishing `/cmd_vel`; only one source 
 | F3 | Predict the base angular velocity over a horizon of F steps, as M candidate trajectories (physical model plus learned residual). |
 | F4 | Weight the candidates with the IMU A gyro (eq. 8) and provide the weighted prediction at t + T_a (eq. 9). |
 | F5 | Compute feedforward and feedback joint-rate commands (eq. 10) and send the limited command to the motors. |
-| F6 | Compute the visual orientation error and use it as feedback. |
+| F6 | Compute the visual error and use it as feedback. Implemented as the AprilTag offset (Paper_changes.md §12). |
 | F7 | Switch at runtime between feedback-only and prediction-assisted control, so the two can be compared. |
 | F8 | Record all inputs, internal signals and outputs with timestamps in a rosbag. |
 | F9 | Support a data-collection mode that runs excitation trajectories and records training data. |

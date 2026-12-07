@@ -47,6 +47,11 @@ gimbal_control:                # src/gimbal_control/README.md "Control node"; Pa
     p1: 0.0                  # (rad/s)² per step, same replay
     gyro_noise: [0.0011, 0.0007, 0.0010]  # rad/s, IMU A at rest (replay, test runs s5)
     cpu_core: -1             # pin the loop thread to this core; -1 = not pinned
+    # Image feedback on yaw/pitch from /gimbal/tag (Paper_changes.md §12), values tested with imu_stab on 2026-12-05
+    tag_calibration_file: ~/gimbal_can/track_calib.json  # J from gimbal_web "calibrate" (960x540, rotate 0)
+    vision_gain: 0.2         # time constant 0.5 s; 0 = no image feedback. Higher can oscillate (camera latency)
+    vision_deadband: 12.0    # px
+    vision_max_rate: 30.0    # deg/s
 
 imu_a:                       # gimbal_control imu_node (standalone IMU A publisher)
   ros__parameters:
@@ -60,5 +65,16 @@ imu_a:                       # gimbal_control imu_node (standalone IMU A publish
     dynamic_calibration: false  # BNO08x's own running bias estimation; off so imu_calibrate's result stays valid
     calibration_file: ''     # absolute path to imu_calibrate YAML (src/gimbal_control/README.md); '' = uncalibrated
 
-vision:
-  ros__parameters: {}
+vision:                      # src/gimbal_vision/README.md
+  ros__parameters:
+    device: ''               # '' = find the camera by camera_name in /dev/v4l/by-id
+    camera_name: DECXIN
+    width: 960               # px, processed image: must match the tracking calibration
+    height: 540
+    rotate: 0                # 0 | 90 | 180 | 270, as at calibration
+    fps: 15.0                # processed frames/s; ~27 fps at full size overheated the Pi 4
+    detect_scale: 0.5        # tag search on a half-size image (1.0 finds smaller/farther tags, more CPU)
+    tag_id: -1               # -1 = largest tag of any id
+    exposure_offset: 0.05    # s, stamp = grab time - this (tag_track.CAMERA_LATENCY)
+    opencv_threads: 2
+    publish_image: false     # annotated JPEG on /gimbal/camera/annotated/compressed (viewing; CPU and bag size)
