@@ -1,0 +1,42 @@
+
+gimbal_floor_s5: stride 10, 2174 origins, p0 0.01, p1 0.0 (from model_comparison M16)
+  50ms/50ms physical   mine [ 12.736  49.709 111.112] ref [ 12.736  49.709 111.112] OK
+  50ms/50ms mse        mine [10.425 28.783 54.402] ref [10.425 28.783 54.402] OK
+  50ms/50ms flow16 eq8 mine [ 9.7 27.6 47.8] ref (another noise draw) [ 9.7 28.  47.9]
+  50ms/50ms flow16 mean  [ 9.7 27.6 48.8]
+  50ms/50ms flow256 mean [ 9.5 27.5 48.4]
+  50ms/50ms flow256 eq8  [ 9.5 27.3 47.2]
+  50ms/50ms gaussA       [ 9.5 27.3 47.2]
+  50ms/50ms gaussB_r4    [10.3 28.6 53.8]
+  50ms/50ms gaussB_r8    [10.3 28.5 53.4]
+  100ms/50ms physical   mine [ 12.687  46.493 118.667] ref [ 12.687  46.493 118.667] OK
+  100ms/50ms mse        mine [10.447 30.198 55.326] ref [10.447 30.198 55.326] OK
+  100ms/50ms flow16 eq8 mine [ 9.7 28.5 47.9] ref (another noise draw) [ 9.7 29.  48.3]
+  100ms/50ms flow16 mean  [ 9.7 28.8 49.2]
+  100ms/50ms flow256 mean [ 9.6 28.6 48.6]
+  100ms/50ms flow256 eq8  [ 9.5 28.1 47.1]
+  100ms/50ms gaussA       [ 9.4 28.1 47.1]
+  100ms/50ms gaussB_r4    [10.3 29.8 53.8]
+  100ms/50ms gaussB_r8    [10.2 29.6 53.9]
+physical and MSE rows reproduced exactly
+
+chopsticks_random_s5: stride 10, 1146 origins, p0 0.01, p1 0.0 (from model_comparison M16)
+  50ms/50ms physical   mine [ 26.738  72.216 140.846] ref [ 26.738  72.216 140.846] OK
+  50ms/50ms mse        mine [20.    41.881 76.202] ref [20.    41.881 76.202] OK
+  50ms/50ms flow16 eq8 mine [19.3 41.4 70.5] ref (another noise draw) [19.1 41.3 71.3]
+  50ms/50ms flow16 mean  [19.  41.8 71. ]
+  50ms/50ms flow256 mean [18.9 41.3 70.3]
+  50ms/50ms flow256 eq8  [19.  40.6 70.3]
+  50ms/50ms gaussA       [19.  40.4 70.1]
+  50ms/50ms gaussB_r4    [20.  42.  75.7]
+  50ms/50ms gaussB_r8    [20.  41.6 75.6]
+  100ms/50ms physical   mine [ 25.561  71.744 162.609] ref [ 25.561  71.744 162.609] OK
+  100ms/50ms mse        mine [ 20.841  48.312 106.927] ref [ 20.841  48.312 106.927] OK
+  100ms/50ms flow16 eq8 mine [ 20.3  46.7 104.7] ref (another noise draw) [ 20.6  47.3 104.4]
+  100ms/50ms flow16 mean  [ 20.3  47.6 105.1]
+  100ms/50ms flow256 mean [ 20.1  47.3 104.6]
+  100ms/50ms flow256 eq8  [ 20.4  45.8 103.5]
+  100ms/50ms gaussA       [ 20.1  45.9 103.4]
+  100ms/50ms gaussB_r4    [ 20.9  48.4 106.2]
+  100ms/50ms gaussB_r8    [ 20.8  47.7 105.2]
+physical and MSE rows reproduced exactly

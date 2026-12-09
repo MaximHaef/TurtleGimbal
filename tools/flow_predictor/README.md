@@ -15,6 +15,9 @@ Networks, dataset and training for the learned part of the disturbance predictor
 | `evaluate.py` | RMSE, CRPS and interval coverage against the physical model and persistence |
 | `export_onnx.py` | Checkpoint → `src/gimbal_predictor/models/<name>/` (`model.onnx` + `model.yaml`) for the predictor node; checks ONNX Runtime against PyTorch |
 | `replay_weighting.py` | Offline replay of the proposal weighting (eqs. 8, 9, `gimbal_control/proposal_weighting.py`) against a deterministic checkpoint: error at t + T_a over the ticks of one predictor period. Method `anchored` = newest gyro + predicted change (Paper_changes.md §11) |
+| `gaussian_head.py` | Gaussian baseline: frozen MSE mean + low-rank covariance head over the horizon (`GaussianPredictor`), and `condition_gaussian`, the Kalman update on the gyro samples (Gaussian counterpart of eq. 8; `paper_experiments/gaussian_baseline/`) |
+| `train_gaussian.py` | Trains the covariance head by Gaussian NLL on a frozen `--objective mse` checkpoint (reuses `train.fit`) |
+| `test_gaussian_head.py` | Gaussian baseline: save/load, NLL, conditioning (no observation = prior, dense formula) |
 | `test_flow_matching.py` | Shapes, gradients, determinism, and a toy bimodal learning test |
 | `test_regression.py` | Deterministic baseline: equal samples, same parameter count, learns a function |
 | `test_export.py` | Export matches PyTorch (U-Net, DiT, flow, MSE); the node's context (`gimbal_predictor/context.py`) equals `make_windows`; rejected windows |

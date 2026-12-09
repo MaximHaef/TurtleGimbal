@@ -1,0 +1,66 @@
+gimbal_floor_s1_20261130_1756: 21892 windows, dropped: 398 outside the sequence, 25 IMU gap
+gimbal_floor_s2_20261201_1634: 21797 windows, dropped: 405 outside the sequence
+gimbal_floor_s3_20261130_1825: 21830 windows, dropped: 397 outside the sequence
+chopsticks_s1_20261205_1857: 21893 windows, dropped: 379 outside the sequence, 25 IMU gap
+chopsticks_random_s1_20261205_1923: 11503 windows, dropped: 389 outside the sequence
+chopsticks_random_s2_20261205_1945: 11310 windows, dropped: 371 outside the sequence, 25 IMU gap, robot Pi clock corrected by +23050345.371 s
+chopsticks_random_s3_20261205_1957: 11781 windows, dropped: 382 outside the sequence, 75 IMU gap
+gimbal_floor_s4_20261130_1836: 21825 windows, dropped: 398 outside the sequence
+chopsticks_random_s4_20261205_2003: 11985 windows, dropped: 386 outside the sequence, 100 IMU gap
+train 122006 windows, val 33810 windows; head 209 k parameters, rank 4, features backbone
+train: constant diagonal Gaussian NLL 1.0021 per dimension
+val: constant diagonal Gaussian NLL 1.1569 per dimension
+epoch   1  train 0.7703  val 0.4401  5 s *
+epoch   2  train 0.4474  val 0.3651  8 s *
+epoch   3  train 0.3962  val 0.3301  6 s *
+epoch   4  train 0.3563  val 0.3166  5 s *
+epoch   5  train 0.3462  val 0.2981  5 s *
+epoch   6  train 0.3169  val 0.2862  5 s *
+epoch   7  train 0.2929  val 0.2785  6 s *
+epoch   8  train 0.2921  val 0.2756  6 s *
+epoch   9  train 0.2722  val 0.2696  5 s *
+epoch  10  train 0.2735  val 0.2649  6 s *
+epoch  11  train 0.2610  val 0.2633  6 s *
+epoch  12  train 0.2667  val 0.2601  6 s *
+epoch  13  train 0.2480  val 0.2580  6 s *
+epoch  14  train 0.2248  val 0.2558  5 s *
+epoch  15  train 0.2434  val 0.2553  6 s *
+epoch  16  train 0.2351  val 0.2548  6 s *
+epoch  17  train 0.2304  val 0.2532  5 s *
+epoch  18  train 0.2376  val 0.2518  5 s *
+epoch  19  train 0.2426  val 0.2519  6 s
+epoch  20  train 0.2173  val 0.2497  6 s *
+epoch  21  train 0.2199  val 0.2494  6 s *
+epoch  22  train 0.2372  val 0.2506  5 s
+epoch  23  train 0.2124  val 0.2478  5 s *
+epoch  24  train 0.2255  val 0.2475  5 s *
+epoch  25  train 0.2186  val 0.2472  5 s *
+epoch  26  train 0.2043  val 0.2480  6 s
+epoch  27  train 0.1953  val 0.2469  5 s *
+epoch  28  train 0.2085  val 0.2468  6 s *
+epoch  29  train 0.2041  val 0.2464  6 s *
+epoch  30  train 0.2077  val 0.2465  5 s
+epoch  31  train 0.2121  val 0.2452  6 s *
+epoch  32  train 0.2053  val 0.2457  5 s
+epoch  33  train 0.2094  val 0.2457  5 s
+epoch  34  train 0.1800  val 0.2451  5 s *
+epoch  35  train 0.1683  val 0.2446  6 s *
+epoch  36  train 0.1938  val 0.2438  6 s *
+epoch  37  train 0.1931  val 0.2446  5 s
+epoch  38  train 0.1832  val 0.2456  6 s
+epoch  39  train 0.1877  val 0.2456  5 s
+epoch  40  train 0.1945  val 0.2454  5 s
+epoch  41  train 0.1624  val 0.2459  6 s
+epoch  42  train 0.1797  val 0.2477  5 s
+epoch  43  train 0.1956  val 0.2497  5 s
+epoch  44  train 0.1642  val 0.2517  6 s
+epoch  45  train 0.1607  val 0.2538  5 s
+epoch  46  train 0.1926  val 0.2554  6 s
+epoch  47  train 0.1735  val 0.2560  5 s
+epoch  48  train 0.1468  val 0.2589  6 s
+epoch  49  train 0.1547  val 0.2604  6 s
+epoch  50  train 0.1554  val 0.2630  6 s
+epoch  51  train 0.1631  val 0.2641  6 s
+no better validation loss for 15 epochs, stopping
+best epoch 36, train: NLL 0.1379 per dimension, marginal 90 % coverage 0.942
+best epoch 36, val: NLL 0.2438 per dimension, marginal 90 % coverage 0.937
