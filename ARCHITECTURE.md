@@ -43,7 +43,7 @@ The robot base is a Kobuki (TurtleBot 2). Its velocity command is the body veloc
 
 | Component | Choice | Notes |
 |---|---|---|
-| Robot base | Kobuki (TurtleBot 2) with its own Raspberry Pi | ROS2 Humble, `kobuki_ros` driver (`kobuki_core` 1.4.1). The firmware runs the wheel velocity loops |
+| Robot base | Kobuki (TurtleBot 2) with its own Raspberry Pi (Pi 4 Model B Rev 1.5, 4 GB, 64-bit, checked 2026-12-09) | ROS2 Humble, `kobuki_ros` driver (`kobuki_core` 1.4.1). The firmware runs the wheel velocity loops |
 | Gimbal computer | Raspberry Pi 4 Model B, RAM **TBD** | 4 GB or more recommended |
 | Gimbal | 3 axes: yaw (outer), pitch (middle), roll (inner) | Axis order must be verified on the hardware (Sec. II-A) |
 | Gimbal motors | DC motors with encoders, model **TBD** | Driven in velocity mode. The motor-level PI velocity loop needs encoder feedback; where it runs (motor driver or Pi) is **TBD** |

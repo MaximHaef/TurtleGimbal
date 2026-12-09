@@ -29,7 +29,9 @@ cat /proc/device-tree/model; echo; uname -m; nproc; free -h; vcgencmd get_thrott
 
 - [ ] `uname -m` is `aarch64`. If it is `armv7l` (32-bit OS), **stop**: ONNX Runtime has no pip wheel for it.
 - [ ] Note the model (Pi 3 / Pi 4 / ...) and `nproc`. A Pi 3 is roughly 2–3× slower than the gimbal Pi 4.
-- [ ] `throttled=0x0`. Anything else means it is already throttling (power or heat): fix that first.
+- [ ] `throttled=0x0`. Anything else means it is already throttling (power or heat): fix that first. `VCHI initialization failed` means the user may not open `/dev/vchiq`: use `sudo vcgencmd ...`, or `sudo usermod -aG video $USER` once and log in again. Temperature without vcgencmd: `cat /sys/class/thermal/thermal_zone0/temp` (m°C).
+
+Result 2026-12-09: Raspberry Pi 4 Model B Rev 1.5, `aarch64`, 4 cores, 3.7 GiB RAM (3.0 GiB available with `kobuki_node` and `base_command` running); same CPU as the gimbal Pi.
 
 ## 2. Copy, install, build
 
