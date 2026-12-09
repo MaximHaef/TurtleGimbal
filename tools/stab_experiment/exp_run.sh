@@ -28,9 +28,8 @@ for n in control_node imu_node; do
   pgrep -f "lib/gimbal_control/$n" > /dev/null || { echo "ERROR: $n is not running. Run exp_prep.sh first."; exit 1; }
 done
 pgrep -f '^python3 cam_stream.py' > /dev/null && { echo "ERROR: the camera stream holds the camera. Run stopcam.sh."; exit 1; }
-check_base_command | tee /tmp/exp_base_command.txt; [ "${PIPESTATUS[0]}" -eq 0 ] || exit 1
-check_predictor || exit 1
-check_prediction_rate | tee /tmp/exp_prediction_rate.txt; [ "${PIPESTATUS[0]}" -eq 0 ] || exit 1
+CHECKS=/tmp/exp_checks.yaml
+check_inputs --meta "$CHECKS" || exit 1
 CTRL_LOG=$(control_log) || exit 1
 
 D=$RUNS/$(date +%Y%m%d_%H%M%S)_${GROUP}${N}
@@ -43,10 +42,7 @@ echo "run $GROUP$N: mode $MODE, model $MODEL, predictor on the $PREDICTOR Pi -> 
   echo "mode: $MODE"
   echo "model: $MODEL"
   echo "predictor_host: $PREDICTOR      # robot = robot Pi (predictor.launch.py), local = gimbal Pi"
-  echo "predictor:                       # parameters of the running /predictor"
-  predictor_meta
-  echo "prediction_rate_at_rest: '$(grep -o '[0-9.]* /s' /tmp/exp_prediction_rate.txt)'"
-  echo "base_command_check: '$(head -1 /tmp/exp_base_command.txt)'"
+  cat "$CHECKS"                       # predictor parameters, prediction rate at rest, /base_command timing
   echo "sequence: $(basename "$SEQ")"
   echo "start: $(basename "$D" | cut -c1-15)"
   echo "temp_start: '$(temp)'"

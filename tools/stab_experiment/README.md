@@ -27,7 +27,8 @@ same conditions. Runs of different series are not mixed in one comparison.
   (11–15 predictions/s, 62–92 % of ticks used a prediction); `unet_s` gave ~20/s and 95–100 % at rest.
 - **Series 2** moves the predictor to the robot Pi (`src/gimbal_predictor/ROBOT_PI.md`), which frees the
   gimbal Pi, and so uses the better `unet_m_all` (floor + chopsticks data). On the robot Pi it needs ~42 ms
-  of the 50 ms period on one core (`threads:=1 cpus:=3`). Without a fan the robot Pi reached 78 °C after
+  of the 50 ms period on one core; it gets two (`threads:=1 cpus:=2,3`), because on one core the input
+  thread fell behind and dropped `/base_command` messages (`no context: command gap`, 2026-12-09). Without a fan the robot Pi reached 78 °C after
   2.7 min and was still rising, so **series 2 needs a heatsink + fan on the robot Pi** and a passed ROBOT_PI.md
   section 3 with it. The scripts' defaults are series 2; `meta.yaml` records `series`, `predictor_host` and
   the predictor's parameters.
@@ -71,7 +72,7 @@ more; the old copies there are not used. The scripts never touch the robot Pi.
    built on the robot Pi (`src/gimbal_predictor/ROBOT_PI.md`, message checksums).
 3. Robot Pi, by hand, one terminal each (no systemd service):
    `ros2 launch base_command base_command.launch.py` and
-   `ros2 launch gimbal_bringup predictor.launch.py model:=unet_m_all threads:=1 cpus:=3`.
+   `ros2 launch gimbal_bringup predictor.launch.py model:=unet_m_all threads:=1 cpus:=2,3`.
    The predictor warns `no context` until the gimbal Pi's launch publishes IMU A; that is expected.
 4. A third robot Pi terminal for the temperature: `watch -n 5 cat /sys/class/thermal/thermal_zone0/temp`
    (m°C). Before each run it should be below ~70 °C; above 80 °C the Pi slows down and the run is not valid.

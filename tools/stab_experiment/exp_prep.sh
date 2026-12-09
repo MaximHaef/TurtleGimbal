@@ -5,7 +5,7 @@
 #   ./exp_prep.sh                     # series 2: predictor on the robot Pi, model unet_m_all
 #
 # Start the predictor on the robot Pi first (by hand, see README.md "Procedure per session"):
-#   ros2 launch gimbal_bringup predictor.launch.py model:=unet_m_all threads:=1 cpus:=3
+#   ros2 launch gimbal_bringup predictor.launch.py model:=unet_m_all threads:=1 cpus:=2,3
 source "$(dirname "$(readlink -f "$0")")/common.sh"
 
 stop_cam || exit 1

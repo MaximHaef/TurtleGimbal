@@ -20,7 +20,7 @@ WS=$(cd "$EXP_DIR/../.." && pwd)
 LAUNCH_LOG=/tmp/gimbal_launch.log
 CAM_LOG=/tmp/cam_stream.log
 GIMBAL_NODES='lib/gimbal_(control|predictor|vision)/'
-ROBOT_PREDICTOR_CMD="ros2 launch gimbal_bringup predictor.launch.py model:=$MODEL threads:=1 cpus:=3"
+ROBOT_PREDICTOR_CMD="ros2 launch gimbal_bringup predictor.launch.py model:=$MODEL threads:=1 cpus:=2,3"
 
 [ -f "$HOME/fastdds_eth0.xml" ] && export FASTRTPS_DEFAULT_PROFILES_FILE=$HOME/fastdds_eth0.xml
 source "$WS/install/setup.bash"
@@ -33,10 +33,6 @@ case "$PREDICTOR" in
 esac
 
 temp() { echo "temp $(($(cat /sys/class/thermal/thermal_zone0/temp) / 1000)) C"; }
-
-param() {  # param <node> <name>: value of a ROS parameter, empty if not available
-  ros2 param get "$1" "$2" 2>/dev/null | sed 's/^[A-Za-z ]* value is: //'
-}
 
 stop_cam() {
   pkill -INT -f '^python3 cam_stream.py'; sleep 2; pkill -KILL -f '^python3 cam_stream.py'
@@ -75,8 +71,8 @@ start_launch() {  # gimbal.launch.py in the background; waits for the control lo
   fi
 }
 
-check_predictor() {  # exactly one /predictor, where PREDICTOR says, with model MODEL
-  local n local_pid model
+check_predictor_host() {  # the predictor runs where PREDICTOR says (local process or not)
+  local local_pid
   local_pid=$(pgrep -f 'lib/gimbal_predictor/predictor_node')
   if [ "$PREDICTOR" = robot ] && [ -n "$local_pid" ]; then
     echo "ERROR: PREDICTOR=robot, but a predictor also runs on this Pi (stoplaunch.sh, then exp_prep.sh)"; return 1
@@ -84,70 +80,29 @@ check_predictor() {  # exactly one /predictor, where PREDICTOR says, with model 
   if [ "$PREDICTOR" = local ] && [ -z "$local_pid" ]; then
     echo "ERROR: PREDICTOR=local, but no predictor runs on this Pi (exp_prep.sh)"; return 1
   fi
-  n=$(ros2 node list --no-daemon --spin-time 3 2>/dev/null | grep -cx /predictor)
-  if [ "$n" -eq 0 ]; then
-    echo "ERROR: no /predictor. Start it on the robot Pi:  $ROBOT_PREDICTOR_CMD"
-    echo "       (or run the scripts with PREDICTOR=local)"; return 1
-  fi
-  if [ "$n" -gt 1 ]; then echo "ERROR: $n nodes named /predictor; stop all but one"; return 1; fi
-  model=$(param /predictor model)
-  if [ "$model" != "$MODEL" ]; then
-    echo "ERROR: the predictor uses model '$model', the experiment '$MODEL'"; return 1
-  fi
-  echo "predictor: $PREDICTOR Pi, model $model, M $(param /predictor num_samples), period $(param /predictor predictor_period) s"
 }
 
-check_base_command() {  # /base_command arrives at ~50 Hz and the Pis' clocks agree (chrony)
-  python3 - "$MAX_CLOCK_MS" <<'EOF'
-import sys, time
-import rclpy
-from geometry_msgs.msg import TwistStamped
-limit_ms = float(sys.argv[1])
-rclpy.init()
-node = rclpy.create_node('exp_base_command_check')
-ages = []
-node.create_subscription(TwistStamped, '/base_command',
-                         lambda m: ages.append(time.time() - m.header.stamp.sec - m.header.stamp.nanosec * 1e-9), 10)
-end = time.time() + 5
-while time.time() < end and len(ages) < 100:
-    rclpy.spin_once(node, timeout_sec=0.1)
-if len(ages) < 10:
-    print('ERROR: no /base_command. Start base_command on the robot Pi first '
-          '(ros2 launch base_command base_command.launch.py)')
-    sys.exit(1)
-ages.sort()
-age_ms = 1e3 * ages[len(ages) // 2]
-print(f'/base_command: {len(ages)} messages, receive time - stamp {age_ms:+.1f} ms (median)')
-if abs(age_ms) > limit_ms:
-    print(f'ERROR: more than {limit_ms:.0f} ms: the Pis clocks are not synced (chronyc tracking, NETWORK.md)')
-    sys.exit(1)
-EOF
+exp_check() {  # exp_check.py in one low-priority process (the ros2 CLI overloaded the control loop)
+  nice -n 19 python3 "$EXP_DIR/exp_check.py" --model "$MODEL" --min-rate "$MIN_PRED_RATE" \
+    --max-clock-ms "$MAX_CLOCK_MS" --start-hint "$ROBOT_PREDICTOR_CMD" "$@"
 }
 
-prediction_rate() {  # predictions/s on /gimbal/prediction over ~5 s (0 if none)
-  timeout -s INT 6 ros2 topic hz /gimbal/prediction 2>/dev/null |
-    awk '/average rate/ {r = $3} END {printf "%.1f\n", r + 0}'
+check_inputs() {  # all checks: predictor host, /base_command + clocks, predictor + model, prediction rate.
+                  # Optional: --meta FILE (results as YAML lines for meta.yaml)
+  check_predictor_host || return 1
+  echo "predictor host: $PREDICTOR Pi"
+  exp_check "$@"
 }
 
-check_prediction_rate() {
-  local rate
-  rate=$(prediction_rate)
-  echo "/gimbal/prediction: $rate /s"
-  if awk "BEGIN {exit !($rate < $MIN_PRED_RATE)}"; then
-    echo "ERROR: fewer than $MIN_PRED_RATE predictions/s (predictor log: 'inference took', 'no context')"; return 1
-  fi
-}
+# Single checks (exp_panel.py uses them); each is one exp_check.py process.
+check_base_command() { exp_check --only base_command; }
+check_predictor() { check_predictor_host && exp_check --only predictor; }
+check_prediction_rate() { exp_check --only rate; }
+prediction_rate() { exp_check --only rate --rate-only; }   # predictions/s, number only
 
 control_log() {  # output of the running gimbal.launch.py (started by launch_bg.sh), with the 5 s summaries
   if ! grep -q "control loop running" "$LAUNCH_LOG" 2>/dev/null; then
     echo "ERROR: $LAUNCH_LOG has no running launch; start it with exp_prep.sh or launch_bg.sh" >&2; return 1
   fi
   echo "$LAUNCH_LOG"
-}
-
-predictor_meta() {  # predictor parameters as YAML lines, for meta.yaml
-  local p
-  for p in model num_samples predictor_period inference_threads mounting_file; do
-    echo "  $p: '$(param /predictor $p)'"
-  done
 }

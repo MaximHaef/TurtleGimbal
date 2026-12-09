@@ -8,7 +8,5 @@ start_launch || exit 1
 sleep 10
 grep "feedback_only:" "$LAUNCH_LOG" | tail -1 | cut -c1-160
 temp
-check_base_command || exit 1
-check_predictor || exit 1
-check_prediction_rate || exit 1
+check_inputs || exit 1
 echo READY

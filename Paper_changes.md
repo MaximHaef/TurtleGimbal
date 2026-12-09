@@ -100,6 +100,8 @@ with $\boldsymbol\omega$ the IMU A gyro in B ($d_r = 3$), and the prediction is 
 
 **Initial state (changes Section 5).** $\omega_z$ at $t_k$ is the newest IMU A sample (in B) instead of the Kobuki gyro, which lags IMU A by 40–50 ms. $v$ still comes from odometry. The predictor node does the same when a model is selected; with `model: none` (physical model only) it still starts from the Kobuki gyro.
 
+**Which command is $t_k$ (predictor node, 2026-12-09).** In training, every command stamp is a $t_k$, and the newest IMU A sample at or before it is at most about one IMU period older. Live, the node uses the newest command that IMU A already covers (stamp ≤ newest IMU A stamp + one IMU period, `context.covered_command`), not simply the newest command. On the gimbal Pi this is the same thing, because the commands arrive over the cable after IMU A. With the predictor on the robot Pi the commands are local and IMU A arrives later; the newest command then failed the context check ("newest IMU A sample more than 30 ms before $t_k$") in about half of the steps. The prediction now starts from a command a few milliseconds older, which the 200 ms horizon covers. If IMU A lags the newest command by more than `state_timeout` (0.1 s), there is no prediction (IMU stopped or clocks not synced). The paper's $t_k$ ("the time of the latest command") needs no change: the latest command *for which the IMU history is complete*.
+
 ## 8. Gimbal axis order and mounting (Sec. II-A, eqs. 1, 2)
 
 Measured on the hardware on 2026-12-03 and 2026-12-04 (PR #9; `src/gimbal_control/gimbal_control/kinematics.py`, `tools/gimbal_can/README.md`). The paper calls its axis sequence "an explicit hardware assumption, to be verified". The check found two differences.

@@ -84,7 +84,9 @@ Robot on blocks, wheels off the ground, Kobuki switched on. `kobuki_node` and `b
 
     Note the median and p95 per row. The predictor period must be longer than p95; the horizon budget needs p95 ≤ ~70 ms (models/README.md). Choose:
     - p95 (1 thread, M = 8) < 45 ms → keep `period` 0.05, `threads` 1.
-    - otherwise 2 threads, if `nproc` ≥ 4 (then use `cpus:=2,3` below), or `period:=0.1`, or `samples:=4`.
+    - otherwise 2 threads, or `period:=0.1`, or `samples:=4`.
+
+    Give the predictor **two cores** (`cpus:=2,3`) even with 1 thread: besides inference it has a Python thread that receives ~200 messages/s. Pinned to one core (`cpus:=3`) that thread fell behind and dropped `/base_command` messages (`no context: command gap > 0.05 s`, 2026-12-09).
 - [ ] Terminal 1, 5 minutes of sustained load with that choice, e.g.:
 
     ```bash
