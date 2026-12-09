@@ -1,0 +1,15 @@
+[INFO] [1796726220.561366165] [gimbal_control]: feedback_only: 241 ticks, 23 overruns, prediction used 0 % (10.0 predictions/s), IMU stale 0 %, max compute 15.1 ms, max CAN 36.0 ms; q_ref +0.1 -0.1 +0.1 deg
+[INFO] [1796726225.571680224] [gimbal_control]: feedback_only: 228 ticks, 49 overruns, prediction used 0 % (2.0 predictions/s), IMU stale 0 %, max compute 13.3 ms, max CAN 55.0 ms; q_ref +0.2 -0.0 +0.2 deg
+[INFO] [1796726230.602844631] [gimbal_control]: feedback_only: 237 ticks, 48 overruns, prediction used 0 % (2.8 predictions/s), IMU stale 0 %, max compute 13.2 ms, max CAN 64.4 ms; q_ref +0.2 -0.0 +0.2 deg
+[INFO] [1796726235.600003350] [gimbal_control]: feedback_only: 237 ticks, 49 overruns, prediction used 0 % (2.6 predictions/s), IMU stale 0 %, max compute 10.9 ms, max CAN 28.0 ms; q_ref +23.5 -0.0 +0.5 deg
+[INFO] [1796726240.594773824] [gimbal_control]: feedback_only: 233 ticks, 45 overruns, prediction used 0 % (5.2 predictions/s), IMU stale 0 %, max compute 23.1 ms, max CAN 39.8 ms; q_ref +31.4 -0.2 +0.5 deg
+[INFO] [1796726245.598641878] [gimbal_control]: feedback_only: 238 ticks, 37 overruns, prediction used 0 % (3.6 predictions/s), IMU stale 0 %, max compute 17.3 ms, max CAN 29.6 ms; q_ref +35.6 +0.2 +0.6 deg
+[INFO] [1796726250.625436659] [gimbal_control]: feedback_only: 240 ticks, 41 overruns, prediction used 0 % (2.8 predictions/s), IMU stale 0 %, max compute 18.0 ms, max CAN 36.0 ms; q_ref +2.3 +1.0 +0.1 deg
+[INFO] [1796726255.640163085] [gimbal_control]: feedback_only: 241 ticks, 34 overruns, prediction used 0 % (2.2 predictions/s), IMU stale 0 %, max compute 12.1 ms, max CAN 23.6 ms; q_ref +24.7 +0.5 +0.2 deg
+[INFO] [1796726260.657100295] [gimbal_control]: feedback_only: 240 ticks, 43 overruns, prediction used 0 % (3.0 predictions/s), IMU stale 0 %, max compute 14.4 ms, max CAN 33.6 ms; q_ref +9.5 +0.9 -0.2 deg
+[INFO] [1796726265.694128382] [gimbal_control]: feedback_only: 237 ticks, 41 overruns, prediction used 0 % (2.6 predictions/s), IMU stale 0 %, max compute 14.1 ms, max CAN 28.6 ms; q_ref +27.5 +0.8 +0.1 deg
+[INFO] [1796726270.702749835] [gimbal_control]: feedback_only: 236 ticks, 47 overruns, prediction used 0 % (3.2 predictions/s), IMU stale 0 %, max compute 13.7 ms, max CAN 45.4 ms; q_ref +32.3 +0.6 +0.3 deg
+[INFO] [1796726275.715940059] [gimbal_control]: feedback_only: 238 ticks, 45 overruns, prediction used 0 % (3.0 predictions/s), IMU stale 0 %, max compute 16.2 ms, max CAN 44.9 ms; q_ref +40.2 +0.9 +0.7 deg
+[INFO] [1796726280.753043182] [gimbal_control]: feedback_only: 237 ticks, 40 overruns, prediction used 0 % (4.4 predictions/s), IMU stale 0 %, max compute 12.7 ms, max CAN 38.3 ms; q_ref +50.8 +0.7 +1.0 deg
+[INFO] [1796726285.748523801] [gimbal_control]: feedback_only: 241 ticks, 42 overruns, prediction used 0 % (2.6 predictions/s), IMU stale 0 %, max compute 13.1 ms, max CAN 29.8 ms; q_ref +45.8 +0.5 +1.1 deg
+[INFO] [1796726290.757866044] [gimbal_control]: feedback_only: 238 ticks, 39 overruns, prediction used 0 % (2.4 predictions/s), IMU stale 0 %, max compute 16.5 ms, max CAN 38.7 ms; q_ref +45.9 +0.4 +1.2 deg

@@ -1,0 +1,8 @@
+group: B
+run: 1
+mode: prediction_assisted
+model: unet_s
+sequence: stab_exp_seq.yaml
+start: 20261209_145335
+gimbal_voltage_note: ''   # fill in if measured
+notes: ''

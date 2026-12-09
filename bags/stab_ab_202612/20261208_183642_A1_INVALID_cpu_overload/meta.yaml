@@ -1,0 +1,8 @@
+group: A
+run: 1
+mode: feedback_only
+model: unet_s
+sequence: stab_exp_seq.yaml
+start: 20261208_183642
+gimbal_voltage_note: ''   # fill in if measured
+notes: ''

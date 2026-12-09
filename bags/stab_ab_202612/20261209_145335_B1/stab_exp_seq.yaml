@@ -1,0 +1,90 @@
+# Stabilisation experiment (A feedback_only vs B prediction_assisted), same sequence for every run.
+# Rotation-dominant; every move is followed by its exact reverse, so heading and position return.
+# 70 segments, 65.60 s. Commanded heading within +-37 deg, path within 0.10 m, ends at (-0.001, 0.000) m, 0.0 deg.
+# Each segment: duration [s], v [m/s] (+ forward), w [rad/s] (+ turn left).
+# Blocks (segment index):
+#     0  rest
+#     1  round 1: turn in place at 0.5 rad/s
+#     7  round 1: turn in place at 0.8 rad/s
+#    13  round 1: turn in place at 1.0 rad/s
+#    19  round 1: quick reversals
+#    23  round 1: arcs
+#    31  round 1: forward/back 0.1 m
+#    35  round 2: turn in place at 0.5 rad/s
+#    41  round 2: turn in place at 0.8 rad/s
+#    47  round 2: turn in place at 1.0 rad/s
+#    53  round 2: quick reversals
+#    57  round 2: arcs
+#    65  round 2: forward/back 0.1 m
+#    69  end rest
+segments:
+  - {duration: 5.00, v: 0, w: 0}
+  - {duration: 1.20, v: 0, w: 0.5}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 2.40, v: 0, w: -0.5}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 1.20, v: 0, w: 0.5}
+  - {duration: 0.80, v: 0, w: 0}
+  - {duration: 0.75, v: 0, w: 0.8}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 1.50, v: 0, w: -0.8}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 0.75, v: 0, w: 0.8}
+  - {duration: 0.80, v: 0, w: 0}
+  - {duration: 0.60, v: 0, w: 1.0}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 1.20, v: 0, w: -1.0}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 0.60, v: 0, w: 1.0}
+  - {duration: 0.80, v: 0, w: 0}
+  - {duration: 0.50, v: 0, w: 0.8}
+  - {duration: 1.00, v: 0, w: -0.8}
+  - {duration: 0.50, v: 0, w: 0.8}
+  - {duration: 0.80, v: 0, w: 0}
+  - {duration: 0.80, v: 0.1, w: 0.8}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 0.80, v: -0.1, w: -0.8}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 0.80, v: 0.1, w: -0.8}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 0.80, v: -0.1, w: 0.8}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 1.00, v: 0.1, w: 0.0}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 1.00, v: -0.1, w: -0.0}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 1.20, v: 0, w: 0.5}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 2.40, v: 0, w: -0.5}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 1.20, v: 0, w: 0.5}
+  - {duration: 0.80, v: 0, w: 0}
+  - {duration: 0.75, v: 0, w: 0.8}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 1.50, v: 0, w: -0.8}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 0.75, v: 0, w: 0.8}
+  - {duration: 0.80, v: 0, w: 0}
+  - {duration: 0.60, v: 0, w: 1.0}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 1.20, v: 0, w: -1.0}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 0.60, v: 0, w: 1.0}
+  - {duration: 0.80, v: 0, w: 0}
+  - {duration: 0.50, v: 0, w: 0.8}
+  - {duration: 1.00, v: 0, w: -0.8}
+  - {duration: 0.50, v: 0, w: 0.8}
+  - {duration: 0.80, v: 0, w: 0}
+  - {duration: 0.80, v: 0.1, w: 0.8}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 0.80, v: -0.1, w: -0.8}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 0.80, v: 0.1, w: -0.8}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 0.80, v: -0.1, w: 0.8}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 1.00, v: 0.1, w: 0.0}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 1.00, v: -0.1, w: -0.0}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 5.00, v: 0, w: 0}
