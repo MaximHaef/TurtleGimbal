@@ -3,13 +3,16 @@
 # copied to ~/exp any more, only the results go there. They never touch the robot Pi: kobuki_node,
 # base_command and (with PREDICTOR=robot) the predictor are started there by hand.
 #
-# Override per call, e.g.  PREDICTOR=local ./exp_prep.sh   or   MODEL=unet_m_all ./exp_run.sh A 4
+# Defaults are series 2 (README.md "Series"). Override per call only for tests, e.g.
+#   PREDICTOR=local MODEL=unet_s ./exp_prep.sh
+# Series 1 (2026-12-08/09, A1, B1 in ~/exp/runs): SERIES=stab_ab1 MODEL=unet_s PREDICTOR=local RUNS=~/exp/runs
 
-MODEL=${MODEL:-unet_s}          # predictor model of every run (A1, B1 used unet_s; keep it for the comparison)
-PREDICTOR=${PREDICTOR:-robot}   # robot: predictor on the robot Pi (gimbal_bringup predictor.launch.py)
-                                # local: predictor on the gimbal Pi, started by gimbal.launch.py
-RUNS=${RUNS:-$HOME/exp/runs}    # one folder per run
-MIN_PRED_RATE=15                # predictions/s at rest below which a run is refused (unet_s: ~20)
+SERIES=${SERIES:-stab_ab2}        # written to meta.yaml
+MODEL=${MODEL:-unet_m_all}        # predictor model of every run of the series
+PREDICTOR=${PREDICTOR:-robot}     # robot: predictor on the robot Pi (gimbal_bringup predictor.launch.py)
+                                  # local: predictor on the gimbal Pi, started by gimbal.launch.py
+RUNS=${RUNS:-$HOME/exp/$SERIES}   # one folder per run
+MIN_PRED_RATE=15                  # predictions/s at rest below which a run is refused (period 0.05 s: ~20)
 MAX_CLOCK_MS=10                 # |receive time - /base_command stamp| above this: clocks not synced
 
 EXP_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -17,7 +20,7 @@ WS=$(cd "$EXP_DIR/../.." && pwd)
 LAUNCH_LOG=/tmp/gimbal_launch.log
 CAM_LOG=/tmp/cam_stream.log
 GIMBAL_NODES='lib/gimbal_(control|predictor|vision)/'
-ROBOT_PREDICTOR_CMD="ros2 launch gimbal_bringup predictor.launch.py model:=$MODEL cpus:=3"
+ROBOT_PREDICTOR_CMD="ros2 launch gimbal_bringup predictor.launch.py model:=$MODEL threads:=1 cpus:=3"
 
 [ -f "$HOME/fastdds_eth0.xml" ] && export FASTRTPS_DEFAULT_PROFILES_FILE=$HOME/fastdds_eth0.xml
 source "$WS/install/setup.bash"

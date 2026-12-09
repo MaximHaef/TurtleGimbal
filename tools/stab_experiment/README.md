@@ -13,14 +13,27 @@ records an AprilTag (~1.1–1.2 m away) only as an independent measure of the st
 offset in the image, relative to where it was while the robot stood still, is the camera-orientation error.
 Order: A1 B1 A2 B2 A3 B3 (interleaved, so battery, temperature and drift affect both groups alike).
 
-## Settings
+## Series
 
-- Model `unet_s` (launch `model:=unet_s`). `unet_m_all` is too slow next to `control_node` on the Pi 4
-  (11–15 predictions/s, 62–92 % of ticks used a prediction); `unet_s` gives ~20/s and 95–100 % at rest.
-  Keep `unet_s` for all runs so the groups stay comparable (scripts: `MODEL`, default `unet_s`).
-- Predictor on the **robot Pi** from 2026-12-09 (scripts: `PREDICTOR=robot`, the default), so the gimbal Pi
-  has CPU for the camera and later the vision node (`src/gimbal_predictor/ROBOT_PI.md`). A1 and B1 ran with
-  the predictor on the gimbal Pi (`PREDICTOR=local`); `meta.yaml` records `predictor_host` from now on.
+Every run of a series uses the same model and predictor location, so A and B are compared under the
+same conditions. Runs of different series are not mixed in one comparison.
+
+| Series | Runs | Predictor | Model | Folder (Pi / repo) |
+|---|---|---|---|---|
+| `stab_ab1` | 2026-12-08/09: A1, B1 (stopped) | gimbal Pi | `unet_s` | `~/exp/runs` / `bags/stab_ab_202612/` |
+| `stab_ab2` | from 2026-12-09, planned A1 B1 … A3 B3 | robot Pi | `unet_m_all` | `~/exp/stab_ab2` / `bags/stab_ab2/` |
+
+- **Series 1** used `unet_s` because `unet_m_all` was too slow next to `control_node` on the gimbal Pi
+  (11–15 predictions/s, 62–92 % of ticks used a prediction); `unet_s` gave ~20/s and 95–100 % at rest.
+- **Series 2** moves the predictor to the robot Pi (`src/gimbal_predictor/ROBOT_PI.md`), which frees the
+  gimbal Pi, and so uses the better `unet_m_all` (floor + chopsticks data). On the robot Pi it needs ~42 ms
+  of the 50 ms period on one core (`threads:=1 cpus:=3`). Without a fan the robot Pi reached 78 °C after
+  2.7 min and was still rising, so **series 2 needs a heatsink + fan on the robot Pi** and a passed ROBOT_PI.md
+  section 3 with it. The scripts' defaults are series 2; `meta.yaml` records `series`, `predictor_host` and
+  the predictor's parameters.
+
+## Settings (both series)
+
 - `gimbal.yaml` as committed in this branch: control_period 0.02, actuation_delay [0.039, 0.046, 0.047],
   predictor_period 0.05, num_samples 8, joint_limits [70, 30, 20], and the IMU A mounting re-measured on
   2026-12-08 (`imu_a_mounting.yaml`, bag `bags/mounting_20261208_1626`, `imu_mounting.py --up gyro`; IMU A had
@@ -37,7 +50,7 @@ more; the old copies there are not used. The scripts never touch the robot Pi.
 
 | File | Where it runs | What it does |
 |---|---|---|
-| `common.sh` | (sourced) | settings `MODEL` (unet_s), `PREDICTOR` (robot / local), `RUNS`, and the shared checks; override per call, e.g. `PREDICTOR=local ./exp_prep.sh` |
+| `common.sh` | (sourced) | settings `SERIES`, `MODEL`, `PREDICTOR` (robot / local), `RUNS` (defaults: series 2) and the shared checks |
 | `stab_exp_seq.yaml` | gimbal Pi | the base sequence for `base_teleop/excitation` (header lists the blocks) |
 | `home_only.sh` | gimbal Pi | stops the camera stream and the launch, prints temperature and motor voltage, homes the gimbal (`gimbal_home.py`; motors move), starts `cam_stream.py` on port 8080 for aiming at the tag |
 | `exp_prep.sh` | gimbal Pi | before each run: stops camera stream and launch, homes the gimbal, then `launch_bg.sh` |
@@ -52,12 +65,16 @@ more; the old copies there are not used. The scripts never touch the robot Pi.
 
 ## Procedure per session
 
-1. Gimbal Pi: `cd ~/TurtleGimbal`, `git status` clean and on the commit to use, `colcon build`. Same commit
+1. Robot Pi has its heatsink + fan, and ROBOT_PI.md section 3 passed with it (5 min sustained, below ~75 °C,
+   `throttled=0x0`, stop tests). Only once, not every session.
+2. Gimbal Pi: `cd ~/TurtleGimbal`, `git status` clean and on the commit to use, `colcon build`. Same commit
    built on the robot Pi (`src/gimbal_predictor/ROBOT_PI.md`, message checksums).
-2. Robot Pi, by hand, one terminal each (no systemd service):
+3. Robot Pi, by hand, one terminal each (no systemd service):
    `ros2 launch base_command base_command.launch.py` and
-   `ros2 launch gimbal_bringup predictor.launch.py model:=unet_s cpus:=3`.
+   `ros2 launch gimbal_bringup predictor.launch.py model:=unet_m_all threads:=1 cpus:=3`.
    The predictor warns `no context` until the gimbal Pi's launch publishes IMU A; that is expected.
+4. A third robot Pi terminal for the temperature: `watch -n 5 cat /sys/class/thermal/thermal_zone0/temp`
+   (m°C). Before each run it should be below ~70 °C; above 80 °C the Pi slows down and the run is not valid.
 
 ## Procedure per run
 
@@ -66,10 +83,11 @@ more; the old copies there are not used. The scripts never touch the robot Pi.
    (http://<gimbal Pi>:8080).
 3. `./stopcam.sh`, `python3 tag_logger.py --check`, `./exp_prep.sh` → READY. If it stops with an ERROR, it says
    what is missing (base_command, predictor, clock sync, model, prediction rate).
-4. `./exp_run.sh A 1` (or B, run number). Do not touch the robot. Any key stops it.
+4. `./exp_run.sh A 1` (or B, run number; series 2 starts again at A1). Do not touch the robot. Any key
+   stops it. Note the robot Pi temperature after the run in `meta.yaml` (`notes`).
 5. `./stoplaunch.sh` to let the Pi cool down.
 
-Results: `bags/stab_ab_202612/<run>/` (bag in Git LFS, `cam/frames.csv`, `tags.csv`, `control.log`, `meta.yaml`).
+Results: `bags/stab_ab_202612/<run>/` (series 1), `bags/stab_ab2/<run>/` (series 2) (bag in Git LFS, `cam/frames.csv`, `tags.csv`, `control.log`, `meta.yaml`).
 The raw videos (~400 MB per run) are not in the repository.
 
 ## Known issues

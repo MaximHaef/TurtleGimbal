@@ -5,9 +5,9 @@
 #   ./exp_run.sh B 1      # B = prediction_assisted, run number 1
 #
 # Needs: exp_prep.sh (or launch_bg.sh) ended with READY, base_command on the robot Pi, the predictor
-# where PREDICTOR says (default: robot Pi) with model MODEL (default unet_s), the keyboard node and the
+# where PREDICTOR says (default: robot Pi) with model MODEL (default unet_m_all), the keyboard node and the
 # camera stream NOT running, the AprilTag in view. Stop the robot with any key (SPACE) or Ctrl-C.
-# Output: ~/exp/runs/<date>_<time>_<A|B><n>/ with the bag, cam/frames.mjpg + frames.csv, meta.yaml,
+# Output: ~/exp/<series>/<date>_<time>_<A|B><n>/ with the bag, cam/frames.mjpg + frames.csv, meta.yaml,
 # control.log (launch output during the run). tags.csv is made afterwards on a laptop: tags_from_frames.py <run dir>.
 source "$(dirname "$(readlink -f "$0")")/common.sh"
 
@@ -37,6 +37,7 @@ D=$RUNS/$(date +%Y%m%d_%H%M%S)_${GROUP}${N}
 mkdir -p "$D"
 echo "run $GROUP$N: mode $MODE, model $MODEL, predictor on the $PREDICTOR Pi -> $D"
 {
+  echo "series: $SERIES"
   echo "group: $GROUP"
   echo "run: $N"
   echo "mode: $MODE"
