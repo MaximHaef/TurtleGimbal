@@ -76,10 +76,10 @@ Result 2026-12-09: Raspberry Pi 4 Model B Rev 1.5, `aarch64`, 4 cores, 3.7 GiB R
 
 Robot on blocks, wheels off the ground, Kobuki switched on. `kobuki_node` and `base_command` started on the robot Pi: if `systemctl status base_command` shows no such unit (the systemd service of `src/base_command/README.md` step 5 is not installed), run `source ~/kobuki_ws/install/setup.bash && ros2 launch base_command base_command.launch.py` in its own terminal. Check on the gimbal Pi: `ros2 topic hz /base_command` shows about 50 Hz. Two more SSH terminals on the robot Pi.
 
-- [ ] Terminal 1, inference time at the configuration in `gimbal.yaml` (model `unet_m_all`, M = 8), 1 and 2 threads:
+- [ ] Terminal 1, inference time of the model to be used (here `unet_s_all`, M = 8; `unet_m_all` for comparison), 1 and 2 threads:
 
     ```bash
-    nice -n 10 ros2 run gimbal_predictor bench_models unet_m_all --threads 1 2 --samples 4 8 --reps 30 --csv ~/bench_robot.csv
+    nice -n 10 ros2 run gimbal_predictor bench_models unet_s_all unet_m_all --threads 1 2 --samples 4 8 --reps 30 --csv ~/bench_robot.csv
     ```
 
     Note the median and p95 per row. The predictor period must be longer than p95; the horizon budget needs p95 ≤ ~70 ms (models/README.md). Choose:
@@ -90,7 +90,7 @@ Robot on blocks, wheels off the ground, Kobuki switched on. `kobuki_node` and `b
 - [ ] Terminal 1, 5 minutes of sustained load with that choice, e.g.:
 
     ```bash
-    taskset -c 2,3 nice -n 10 ros2 run gimbal_predictor bench_models unet_m_all --threads 1 --samples 8 --sustain 300
+    taskset -c 2,3 nice -n 10 ros2 run gimbal_predictor bench_models unet_s_all --threads 1 --samples 8 --sustain 300
     ```
 
     Meanwhile in terminal 2: `ros2 topic hz /commands/velocity` stays at about 50 Hz while a `/cmd_vel` source runs (e.g. `ros2 run base_teleop keyboard` on the gimbal Pi, key held; the wheels turn in the air), and `vcgencmd measure_temp; vcgencmd get_throttled` at the end shows below ~80 °C and `throttled=0x0`. The median at the end must not have crept up.
@@ -104,14 +104,14 @@ If any of these fail (rate drops, throttling, late stop), **stop here**: the pre
 
     ```bash
     source ~/kobuki_ws/install/setup.bash
-    ros2 launch gimbal_bringup predictor.launch.py model:=unet_m_all threads:=1 cpus:=2,3
+    ros2 launch gimbal_bringup predictor.launch.py model:=unet_s_all threads:=1 cpus:=2,3
     ```
 
-    The first line says `predictor started: period ... model 'unet_m_all' (unet, flow, N 4, M 8)` and `R_BA from .../kobuki_ws/install/gimbal_bringup/share/gimbal_bringup/config/imu_a_mounting.yaml` (the gimbal Pi path in `gimbal.yaml` does not exist here, so the copy installed with `gimbal_bringup` is used). `no current /base_command` repeats until a command source runs; `no context` until IMU A arrives.
+    The first line says `predictor started: period ... model 'unet_s_all' (unet, flow, N 4, M 8)` and `R_BA from .../kobuki_ws/install/gimbal_bringup/share/gimbal_bringup/config/imu_a_mounting.yaml` (the gimbal Pi path in `gimbal.yaml` does not exist here, so the copy installed with `gimbal_bringup` is used). `no current /base_command` repeats until a command source runs; `no context` until IMU A arrives.
 - [ ] Gimbal Pi, everything except the predictor, **same model**:
 
     ```bash
-    ros2 launch gimbal_bringup gimbal.launch.py model:=unet_m_all predictor:=false
+    ros2 launch gimbal_bringup gimbal.launch.py model:=unet_s_all predictor:=false
     ```
 
 - [ ] Gimbal Pi, another terminal: `ros2 node list` shows **one** `/predictor`. `ros2 topic hz /gimbal/prediction` shows 1 / period (20 Hz at 0.05 s) while a command source runs, and `ros2 topic echo /gimbal/prediction --field inference_time` stays below the period.
@@ -141,3 +141,5 @@ Write down the Pi model, `nproc`, the chosen `threads` / `cpus` / `period` / `sa
 | 2 | 8 | 33.9 | 38.5 | 38.6 |
 
 Sustained, 1 thread, M = 8, `taskset -c 2,3 nice -n 10`, stopped after 2.7 of 5 min: median 38–42 ms without creep, max 42–62 ms, clock 1800 MHz throughout, temperature 67.7 → 77.9 °C and still rising about 1 °C per 20–30 s. At 50 ms the real predictor uses about 84 % of a core, nearly the same heat. Not yet checked under load: `/commands/velocity` rate and the stop tests. Open: cooling for the robot Pi, or `period:=0.1` / `samples:=4`, then repeat the full 5 minutes.
+
+**In the node, `unet_m_all` does not fit** (2026-12-09, `threads:=1 cpus:=2,3`): inference 50–66 ms (warnings `inference took ... longer than the predictor period`) instead of the 42 ms of the benchmark, which runs without ROS; the input thread fell behind, so IMU A was queued 100–200 ms behind the commands (`no context: IMU A lags the newest command by 0.1–0.2 s`); about 9 predictions/s. Hence `unet_s_all` (0.45× the compute of `unet_m_all` on the laptop, same accuracy at T_a = 50 ms, models/README.md). With `cpus:=3` alone the input thread also dropped `/base_command` messages (`command gap`). To do: the benchmark and sustained test above with `unet_s_all`, with a fan.

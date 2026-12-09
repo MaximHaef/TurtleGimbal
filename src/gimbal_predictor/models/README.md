@@ -13,6 +13,7 @@ Folders are installed by `colcon build` (`setup.py`), so rebuild `gimbal_predict
 | Folder | Network | Objective | Yaw RMSE at t + T_a | Laptop, 1 thread | Notes |
 |---|---|---|---|---|---|
 | `unet_m_all` | U-Net, 0.42 M | flow matching, N = 4 | see below | 8.9 ms (M = 8) | **Default in `gimbal.yaml`.** `unet_m` trained on floor + chopsticks; same size, so the same Pi time (40 ms) |
+| `unet_s_all` | U-Net, 0.13 M | flow matching, N = 4 | see below | 3.9 ms (M = 8) | `unet_s` size trained on floor + chopsticks (`runs/unet_s_all`, epoch 98, exported 2026-12-09). Same yaw RMSE as `unet_m_all` at T_a = 50 ms at 0.45× the compute. Model of the A/B series 2 with the predictor on the robot Pi (`tools/stab_experiment/README.md`) |
 | `unet_m` | U-Net, 0.42 M | flow matching, N = 4 | **0.037** / 0.046 | 8.9 ms (M = 8) | Floor only. Measured 40 ms on the Pi 4 at M = 8 |
 | `unet_s` | U-Net, 0.13 M | flow matching, N = 4 | 0.040 / 0.048 | 4.3 ms (M = 8) | Fallback if `unet_m` is too slow on the Pi |
 | `unet_mse` | U-Net, 2.4 M | deterministic (MSE) | 0.042 / 0.050 | 2.6 ms | One candidate (M = 1); safe choice for the Pi |
@@ -31,7 +32,9 @@ Yaw RMSE in rad/s: offline replay of eq. 8 weighting (`tools/flow_predictor/repl
 
 p0, p1 of eq. 8 were tuned on the s4 runs (p0 ≈ 0.01, p1 ≈ 1e-4 (rad/s)², nearly uniform weights: effective sample size 7–8 of 8) and kept fixed on s5. The weighting helps only at short T_a: about 5 % over the plain mean of the candidates at T_a = 20 ms, about 1 % at 50 ms, none at 100 ms. With p0 = p1 = 0 (gyro noise only) the weights collapse onto about 2 candidates and the error is 7–10 % larger than without weighting at T_a ≥ 50 ms.
 
-More candidates (s5, eq. 8 tuned on s4 for each M, yaw RMSE at 50 ms / 20 ms): `unet_m_all` floor 0.040 / 0.039 / 0.037 and chopsticks 0.061 / 0.061 / 0.060 at M = 8 / 16 / 32; the gain comes from the weighting, the plain mean barely changes. A small U-Net trained on the same data (`runs/unet_s_all`, `unet_s` size, not exported) is as good as `unet_m_all` at equal cost (laptop time ≈ half, so M = 16 vs M = 8, or M = 32 vs M = 16), within 1–2 %. The candidates are too narrow at every M: the 90 % band covers 60–62 % at M = 8 (ideal 70 %) and 71–74 % at M = 32 (ideal 85 %), CRPS is unchanged.
+`unet_s_all` against `unet_m_all` at the same M = 8 (s5, 50 ms predictor period, eq. 8; reports in the model folders; `unet_s_all`'s replay used p1 = 1e-3 instead of 1e-4, which changes little): yaw RMSE at T_a = 50 ms floor 0.0491 vs 0.0493, chopsticks 0.0707 vs 0.0716; at T_a = 20 ms floor 0.0424 vs 0.0404, chopsticks 0.0628 vs 0.0612. Laptop, 1 thread: 3.9 vs 8.7 ms.
+
+More candidates (s5, eq. 8 tuned on s4 for each M, yaw RMSE at 50 ms / 20 ms): `unet_m_all` floor 0.040 / 0.039 / 0.037 and chopsticks 0.061 / 0.061 / 0.060 at M = 8 / 16 / 32; the gain comes from the weighting, the plain mean barely changes. A small U-Net trained on the same data (`unet_s_all`, `unet_s` size, exported 2026-12-09) is as good as `unet_m_all` at equal cost (laptop time ≈ half, so M = 16 vs M = 8, or M = 32 vs M = 16), within 1–2 %. The candidates are too narrow at every M: the 90 % band covers 60–62 % at M = 8 (ideal 70 %) and 71–74 % at M = 32 (ideal 85 %), CRPS is unchanged.
 
 The other models: `runs/<name>/best.pt` of 2026-12-05, trained on s1–s3, validated on s4, Δt = 10 ms, F = 20, H = 30, L = 15. `unet_m` and `unet_s` were trained for up to 120 epochs (`runs/unet_m`, `runs/unet_s_long`); their sizes are in `model.yaml` (`source.net_args`) and in `tools/flow_predictor/README.md`. A small DiT (0.21 M, `runs/dit_s_long`) was not exported: it did not beat `unet_mse` at 100 ms / 50 ms.
 

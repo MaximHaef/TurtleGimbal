@@ -5,7 +5,7 @@
 #   ./exp_run.sh B 1      # B = prediction_assisted, run number 1
 #
 # Needs: exp_prep.sh (or launch_bg.sh) ended with READY, base_command on the robot Pi, the predictor
-# where PREDICTOR says (default: robot Pi) with model MODEL (default unet_m_all), the keyboard node and the
+# where PREDICTOR says (default: robot Pi) with model MODEL (default unet_s_all), the keyboard node and the
 # camera stream NOT running, the AprilTag in view. Stop the robot with any key (SPACE) or Ctrl-C.
 # Output: ~/exp/<series>/<date>_<time>_<A|B><n>/ with the bag, cam/frames.mjpg + frames.csv, meta.yaml,
 # control.log (launch output during the run). tags.csv is made afterwards on a laptop: tags_from_frames.py <run dir>.

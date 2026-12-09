@@ -21,17 +21,20 @@ same conditions. Runs of different series are not mixed in one comparison.
 | Series | Runs | Predictor | Model | Folder (Pi / repo) |
 |---|---|---|---|---|
 | `stab_ab1` | 2026-12-08/09: A1, B1 (stopped) | gimbal Pi | `unet_s` | `~/exp/runs` / `bags/stab_ab_202612/` |
-| `stab_ab2` | from 2026-12-09, planned A1 B1 … A3 B3 | robot Pi | `unet_m_all` | `~/exp/stab_ab2` / `bags/stab_ab2/` |
+| `stab_ab2` | from 2026-12-09, planned A1 B1 … A3 B3 | robot Pi | `unet_s_all` | `~/exp/stab_ab2` / `bags/stab_ab2/` |
 
 - **Series 1** used `unet_s` because `unet_m_all` was too slow next to `control_node` on the gimbal Pi
   (11–15 predictions/s, 62–92 % of ticks used a prediction); `unet_s` gave ~20/s and 95–100 % at rest.
 - **Series 2** moves the predictor to the robot Pi (`src/gimbal_predictor/ROBOT_PI.md`), which frees the
-  gimbal Pi, and so uses the better `unet_m_all` (floor + chopsticks data). On the robot Pi it needs ~42 ms
-  of the 50 ms period on one core; it gets two (`threads:=1 cpus:=2,3`), because on one core the input
-  thread fell behind and dropped `/base_command` messages (`no context: command gap`, 2026-12-09). Without a fan the robot Pi reached 78 °C after
-  2.7 min and was still rising, so **series 2 needs a heatsink + fan on the robot Pi** and a passed ROBOT_PI.md
-  section 3 with it. The scripts' defaults are series 2; `meta.yaml` records `series`, `predictor_host` and
-  the predictor's parameters.
+  gimbal Pi, with `unet_s_all`: the small U-Net (0.13 M) trained on the same floor + chopsticks data as
+  `unet_m_all`. Yaw RMSE at T_a = 50 ms equal to `unet_m_all` (floor s5 0.049, chopsticks s5 0.071; 3–5 %
+  worse only at T_a = 20 ms), at 0.45× its compute. `unet_m_all` was tried first and does not fit on the
+  robot Pi in the node (2026-12-09): inference 50–66 ms instead of the 42 ms of the benchmark, IMU A queued
+  100–200 ms behind the commands, ~9 predictions/s.
+- The predictor gets two cores (`threads:=1 cpus:=2,3`): on one core its input thread fell behind and dropped
+  `/base_command` messages (`no context: command gap`, 2026-12-09). The robot Pi needs a heatsink + fan
+  (78 °C after 2.7 min with `unet_m_all` without one) and a passed ROBOT_PI.md section 3. The scripts'
+  defaults are series 2; `meta.yaml` records `series`, `predictor_host` and the predictor's parameters.
 
 ## Settings (both series)
 
@@ -72,7 +75,7 @@ more; the old copies there are not used. The scripts never touch the robot Pi.
    built on the robot Pi (`src/gimbal_predictor/ROBOT_PI.md`, message checksums).
 3. Robot Pi, by hand, one terminal each (no systemd service):
    `ros2 launch base_command base_command.launch.py` and
-   `ros2 launch gimbal_bringup predictor.launch.py model:=unet_m_all threads:=1 cpus:=2,3`.
+   `ros2 launch gimbal_bringup predictor.launch.py model:=unet_s_all threads:=1 cpus:=2,3`.
    The predictor warns `no context` until the gimbal Pi's launch publishes IMU A; that is expected.
 4. A third robot Pi terminal for the temperature: `watch -n 5 cat /sys/class/thermal/thermal_zone0/temp`
    (m°C). Before each run it should be below ~70 °C; above 80 °C the Pi slows down and the run is not valid.

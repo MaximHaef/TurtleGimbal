@@ -1,0 +1,61 @@
+name: unet_s_all
+model: unet
+objective: flow
+num_steps: 4
+window:
+  dt: 0.01
+  horizon: 20
+  history: 30
+  cmd_history: 15
+  tau_v: 0.094
+  tau_omega: 0.12
+  state_timeout: 0.1
+  max_imu_gap: 0.03
+  max_cmd_gap: 0.05
+imu_period: 0.01
+R_BA:
+- - -0.9999163082974019
+  - -0.012411343040158973
+  - 0.0036517071123894056
+- - 0.006871251531002754
+  - -0.2703178705842739
+  - 0.9627466098331281
+- - -0.01096185674477049
+  - 0.9626911277282674
+  - 0.2703805286813085
+R_BA_source: mounting of run chopsticks_random_s4 (training used one R_BA per mounting
+  group); after remounting IMU A, measure it again and pass it with the node parameter
+  mounting_file
+context_dim: 121
+context_layout: '[v_cmd, w_cmd] x 15 commands (oldest first), v (/odom), IMU A gyro
+  in B x 30 samples (oldest first)'
+source:
+  checkpoint: runs/unet_s_all/best.pt
+  epoch: 98
+  val_loss: 0.5458766566450093
+  splits:
+    train:
+    - gimbal_floor_s1_20261130_1756
+    - gimbal_floor_s2_20261201_1634
+    - gimbal_floor_s3_20261130_1825
+    - chopsticks_s1_20261205_1857
+    - chopsticks_random_s1_20261205_1923
+    - chopsticks_random_s2_20261205_1945
+    - chopsticks_random_s3_20261205_1957
+    val:
+    - gimbal_floor_s4_20261130_1836
+    - chopsticks_random_s4_20261205_2003
+    test:
+    - gimbal_floor_s5_20261201_1608
+    - chopsticks_random_s5_20261205_2009
+  net_args:
+    base_channels: 16
+    channel_mults:
+    - 1
+    - 2
+    blocks_per_level: 1
+    cond_dim: 64
+    context_hidden: 128
+    dropout: 0.0
+exported: '2026-12-09T18:42:59'
+onnx_opset: 17

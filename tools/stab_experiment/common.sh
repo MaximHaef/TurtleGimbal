@@ -8,7 +8,7 @@
 # Series 1 (2026-12-08/09, A1, B1 in ~/exp/runs): SERIES=stab_ab1 MODEL=unet_s PREDICTOR=local RUNS=~/exp/runs
 
 SERIES=${SERIES:-stab_ab2}        # written to meta.yaml
-MODEL=${MODEL:-unet_m_all}        # predictor model of every run of the series
+MODEL=${MODEL:-unet_s_all}        # predictor model of every run of the series
 PREDICTOR=${PREDICTOR:-robot}     # robot: predictor on the robot Pi (gimbal_bringup predictor.launch.py)
                                   # local: predictor on the gimbal Pi, started by gimbal.launch.py
 RUNS=${RUNS:-$HOME/exp/$SERIES}   # one folder per run
