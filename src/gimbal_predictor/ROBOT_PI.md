@@ -59,14 +59,22 @@ Result 2026-12-09: Raspberry Pi 4 Model B Rev 1.5, `aarch64`, 4 cores, 3.7 GiB R
     cd ~/kobuki_ws && source /opt/ros/humble/setup.bash
     colcon build --packages-select gimbal_interfaces gimbal_predictor gimbal_bringup
     source install/setup.bash
-    ros2 interface show gimbal_interfaces/msg/BaseMotionCandidates | head -3
+    ros2 interface list | grep gimbal_interfaces
     ```
 
-    `base_command` and `kobuki_node` keep running during the build; nothing of theirs is rebuilt.
+    Lists `gimbal_interfaces/msg/BaseMotionCandidates` and `.../BaseMotionPrediction`. `base_command` and `kobuki_node` keep running during the build; nothing of theirs is rebuilt.
+
+- [ ] Same messages on both Pis. Run on each Pi (robot Pi `~/kobuki_ws`, gimbal Pi `~/TurtleGimbal`) and compare the checksums; they must be equal:
+
+    ```bash
+    md5sum install/gimbal_interfaces/share/gimbal_interfaces/msg/*.msg
+    ```
+
+    If they differ, the gimbal Pi is on another commit: bring both onto the same one and rebuild.
 
 ## 3. Load test, wheels lifted
 
-Robot on blocks, wheels off the ground. `base_command` and `kobuki_node` running as usual (systemd). Two SSH terminals on the robot Pi.
+Robot on blocks, wheels off the ground, Kobuki switched on. `kobuki_node` and `base_command` started on the robot Pi: if `systemctl status base_command` shows no such unit (the systemd service of `src/base_command/README.md` step 5 is not installed), run `source ~/kobuki_ws/install/setup.bash && ros2 launch base_command base_command.launch.py` in its own terminal. Check on the gimbal Pi: `ros2 topic hz /base_command` shows about 50 Hz. Two more SSH terminals on the robot Pi.
 
 - [ ] Terminal 1, inference time at the configuration in `gimbal.yaml` (model `unet_m_all`, M = 8), 1 and 2 threads:
 
@@ -120,3 +128,14 @@ Every change to `gimbal_interfaces`, `gimbal_predictor`, a model, or `gimbal.yam
 ## Results
 
 Write down the Pi model, `nproc`, the chosen `threads` / `cpus` / `period` / `samples`, the benchmark p95 and the temperature after 5 minutes, and add them to ARCHITECTURE.md §5 (T3, T8).
+
+2026-12-09 (robot Pi, 1.8 GHz, no fan), `unet_m_all`:
+
+| threads | M | median | p95 | max (ms) |
+|---|---|---|---|---|
+| 1 | 4 | 23.6 | 28.2 | 28.4 |
+| 1 | 8 | 40.5 | 44.3 | 44.3 |
+| 2 | 4 | 20.9 | 24.6 | 26.0 |
+| 2 | 8 | 33.9 | 38.5 | 38.6 |
+
+Sustained, 1 thread, M = 8, `taskset -c 2,3 nice -n 10`, stopped after 2.7 of 5 min: median 38–42 ms without creep, max 42–62 ms, clock 1800 MHz throughout, temperature 67.7 → 77.9 °C and still rising about 1 °C per 20–30 s. At 50 ms the real predictor uses about 84 % of a core, nearly the same heat. Not yet checked under load: `/commands/velocity` rate and the stop tests. Open: cooling for the robot Pi, or `period:=0.1` / `samples:=4`, then repeat the full 5 minutes.

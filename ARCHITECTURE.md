@@ -205,7 +205,7 @@ Any other machine can drive the robot by publishing `/cmd_vel`; only one source 
 | History length | H | **TBD** | Design choice. Training setting: 30 |
 | Command history length | L | **TBD** | Design choice (Paper_changes.md §7). Training setting: 15 messages |
 | Prediction horizon | F | **TBD** | From T4. Training setting: 20 |
-| Trajectory samples | M | **TBD** | Limited by Pi 4 compute. `num_samples` in `gimbal.yaml`. Offline replay: M = 8 is nearly as good as 32. Laptop, 1 thread, M = 8, N = 4: `unet_m` 8.9 ms, `unet_s` 4.3 ms; Pi 4 estimated 5–10× slower, to be measured with `bench_models` |
+| Trajectory samples | M | **TBD** | Limited by Pi 4 compute. `num_samples` in `gimbal.yaml`. Offline replay: M = 8 is nearly as good as 32. Laptop, 1 thread, M = 8, N = 4: `unet_m` 8.9 ms, `unet_s` 4.3 ms. Robot Pi (Pi 4, 1.8 GHz, 2026-12-09), `unet_m_all`, N = 4, median / p95: 1 thread M = 4 23.6 / 28.2 ms, M = 8 40.5 / 44.3 ms; 2 threads M = 4 20.9 / 24.6 ms, M = 8 33.9 / 38.5 ms. Sustained 1 thread M = 8 (2.7 min, back-to-back): median 38–42 ms, spikes to 62 ms, temperature 68 → 78 °C and still rising without a fan (T8) |
 | Flow integration steps | N | **TBD** | Limited by Pi 4 compute. Fixed in the exported graph: `unet_m`, `unet_s` use N = 4, `unet`, `dit` N = 10. N = 4 is nearly as good as 10 in the offline evaluation |
 
 **Note on the base fit (`tools/sysid`):** The Kobuki is only roughly first-order. The values above are a compromise over all steps. What the learned residual has to cover:

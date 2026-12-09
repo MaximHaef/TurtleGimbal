@@ -1,3 +1,5 @@
 #!/bin/bash
-pkill -INT -f "^python3 cam_stream.py"; sleep 2; pkill -KILL -f "^python3 cam_stream.py"
-pgrep -af cam_stream | grep -v pgrep || echo "stream stopped"
+# Stop the camera stream of home_only.sh (it holds the camera that exp_run.sh records with).
+source "$(dirname "$(readlink -f "$0")")/common.sh"
+
+stop_cam
