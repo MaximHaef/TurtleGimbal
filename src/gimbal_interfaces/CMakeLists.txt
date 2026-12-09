@@ -10,6 +10,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/BaseMotionCandidates.msg"
   "msg/BaseMotionPrediction.msg"
   "msg/GimbalControlState.msg"
+  "msg/TagObservation.msg"
   DEPENDENCIES std_msgs geometry_msgs
 )
 

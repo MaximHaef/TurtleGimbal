@@ -7,8 +7,10 @@
 # Needs: exp_prep.sh (or launch_bg.sh) ended with READY, base_command on the robot Pi, the predictor
 # where PREDICTOR says (default: robot Pi) with model MODEL (default unet_s_all), the keyboard node and the
 # camera stream NOT running, the AprilTag in view. Stop the robot with any key (SPACE) or Ctrl-C.
-# Output: ~/exp/<series>/<date>_<time>_<A|B><n>/ with the bag, cam/frames.mjpg + frames.csv, meta.yaml,
-# control.log (launch output during the run). tags.csv is made afterwards on a laptop: tags_from_frames.py <run dir>.
+# Both groups run with the image feedback (series 2): the launch's vision node holds the camera and
+# publishes the tag offset on /gimbal/tag, which gimbal_control uses and the bag records (the error measure).
+# Output: ~/exp/<series>/<date>_<time>_<A|B><n>/ with the bag, meta.yaml, control.log (launch output
+# during the run, incl. the vision node's 10 s summaries).
 source "$(dirname "$(readlink -f "$0")")/common.sh"
 
 GROUP=$1; N=$2
@@ -28,6 +30,8 @@ for n in control_node imu_node; do
   pgrep -f "lib/gimbal_control/$n" > /dev/null || { echo "ERROR: $n is not running. Run exp_prep.sh first."; exit 1; }
 done
 pgrep -f '^python3 cam_stream.py' > /dev/null && { echo "ERROR: the camera stream holds the camera. Run stopcam.sh."; exit 1; }
+pgrep -f 'tag_logger.py' > /dev/null && { echo "ERROR: tag_logger.py holds the camera. Quit it."; exit 1; }
+pgrep -f 'lib/gimbal_vision/vision_node' > /dev/null || { echo "ERROR: the vision node is not running (launch log)"; exit 1; }
 CHECKS=/tmp/exp_checks.yaml
 check_inputs --meta "$CHECKS" || exit 1
 CTRL_LOG=$(control_log) || exit 1
@@ -41,6 +45,7 @@ echo "run $GROUP$N: mode $MODE, model $MODEL, predictor on the $PREDICTOR Pi -> 
   echo "run: $N"
   echo "mode: $MODE"
   echo "model: $MODEL"
+  echo "image_feedback: on       # vision_gain $VISION_GAIN, both groups; parameters below"
   echo "predictor_host: $PREDICTOR      # robot = robot Pi (predictor.launch.py), local = gimbal Pi"
   cat "$CHECKS"                       # predictor parameters, prediction rate at rest, /base_command timing
   echo "sequence: $(basename "$SEQ")"
@@ -54,10 +59,7 @@ echo "mode set; warming up 12 s (robot standing)..."
 sleep 12
 
 trap true INT
-python3 "$EXP_DIR/cam_record.py" "$D/cam" > "$D/cam_record.log" 2>&1 &
-CAM=$!
-nice -n 10 ros2 bag record -s mcap -o "$D/bag" /gimbal/control_state /gimbal/imu_a /gimbal/prediction \
-  /gimbal/physical_prediction /base_command /odom /cmd_vel /excitation/segment /rosout > "$D/bag.log" 2>&1 &
+nice -n 10 ros2 bag record -s mcap -o "$D/bag" $BAG_TOPICS /excitation/segment > "$D/bag.log" 2>&1 &
 BAG=$!
 sleep 6
 L0=$(wc -l < "$CTRL_LOG")
@@ -66,7 +68,6 @@ echo "driving (~66 s). Any key or Ctrl-C stops the robot."
   -p sequence_file:="$SEQ" -p stop_on_kobuki_events:=false
 sleep 3
 kill -INT $BAG 2>/dev/null; wait $BAG 2>/dev/null
-kill -INT $CAM 2>/dev/null; wait $CAM 2>/dev/null
 tail -n +$((L0 + 1)) "$CTRL_LOG" > "$D/control.log"
 
 # --- afterwards
@@ -78,8 +79,9 @@ tail -n +$((L0 + 1)) "$CTRL_LOG" > "$D/control.log"
 cp "$WS/install/gimbal_bringup/share/gimbal_bringup/config/gimbal.yaml" "$D/"
 cp "$SEQ" "$D/"
 
-echo "--- camera: $(tail -1 "$D/cam_record.log")"
-grep -q "cannot open" "$D/cam_record.log" && echo "!!! CAMERA FAILED: this run is not usable"
+echo "--- vision (10 s summaries):"
+grep -o "\[vision\].*fps, tag in.*" "$D/control.log" | cut -c1-150
+grep -qE "\[vision\].*(no camera frame|camera lost)" "$D/control.log" && echo "!!! CAMERA FAILED during the run: check control.log"
 echo "--- control (5 s summaries):"
 grep -o "$MODE:.*" "$D/control.log" | cut -c1-150
 echo "done: $D   (predictor messages, also from the robot Pi, are in the bag's /rosout)"

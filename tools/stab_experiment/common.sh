@@ -14,12 +14,17 @@ PREDICTOR=${PREDICTOR:-robot}     # robot: predictor on the robot Pi (gimbal_bri
 RUNS=${RUNS:-$HOME/exp/$SERIES}   # one folder per run
 MIN_PRED_RATE=15                  # predictions/s at rest below which a run is refused (period 0.05 s: ~20)
 MAX_CLOCK_MS=10                 # |receive time - /base_command stamp| above this: clocks not synced
+VISION_GAIN=0.2                   # image feedback of the series (gimbal.yaml vision_gain); series 1 had none
+MIN_TAG_RATE=10                   # /gimbal/tag frames/s at rest below which a run is refused (vision fps 15)
+MIN_TAG_SEEN=80                   # % of those frames that must contain the tag
 
 EXP_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 WS=$(cd "$EXP_DIR/../.." && pwd)
 LAUNCH_LOG=/tmp/gimbal_launch.log
 CAM_LOG=/tmp/cam_stream.log
 GIMBAL_NODES='lib/gimbal_(control|predictor|vision)/'
+BAG_TOPICS="/gimbal/control_state /gimbal/imu_a /gimbal/prediction /gimbal/physical_prediction /gimbal/tag \
+  /base_command /odom /cmd_vel /rosout"   # exp_run.sh adds /excitation/segment
 ROBOT_PREDICTOR_CMD="ros2 launch gimbal_bringup predictor.launch.py model:=$MODEL threads:=1 cpus:=2,3"
 
 [ -f "$HOME/fastdds_eth0.xml" ] && export FASTRTPS_DEFAULT_PROFILES_FILE=$HOME/fastdds_eth0.xml
@@ -84,12 +89,26 @@ check_predictor_host() {  # the predictor runs where PREDICTOR says (local proce
 
 exp_check() {  # exp_check.py in one low-priority process (the ros2 CLI overloaded the control loop)
   nice -n 19 python3 "$EXP_DIR/exp_check.py" --model "$MODEL" --min-rate "$MIN_PRED_RATE" \
-    --max-clock-ms "$MAX_CLOCK_MS" --start-hint "$ROBOT_PREDICTOR_CMD" "$@"
+    --max-clock-ms "$MAX_CLOCK_MS" --start-hint "$ROBOT_PREDICTOR_CMD" --vision-gain "$VISION_GAIN" \
+    --min-tag-rate "$MIN_TAG_RATE" --min-tag-seen "$MIN_TAG_SEEN" "$@"
 }
 
-check_inputs() {  # all checks: predictor host, /base_command + clocks, predictor + model, prediction rate.
-                  # Optional: --meta FILE (results as YAML lines for meta.yaml)
+check_image_feedback_loaded() {  # gimbal_control's start line says whether the tag calibration loaded
+  local line
+  line=$(grep -m1 "gimbal_control: period" "$LAUNCH_LOG" 2>/dev/null)
+  if ! echo "$line" | grep -q "image feedback gain"; then
+    echo "ERROR: gimbal_control runs without image feedback:"
+    grep -E "tag calibration|tag_calibration_file" "$LAUNCH_LOG" | tail -2 | cut -c1-200
+    echo "       (calibration ~/gimbal_can/track_calib.json missing or unreadable: gimbal_web.py, calibrate)"
+    return 1
+  fi
+  echo "image feedback: on (gain $VISION_GAIN)"
+}
+
+check_inputs() {  # all checks: predictor host, image feedback loaded, /base_command + clocks, predictor +
+                  # model, prediction rate, tag rate. Optional: --meta FILE (results as YAML lines for meta.yaml)
   check_predictor_host || return 1
+  check_image_feedback_loaded || return 1
   echo "predictor host: $PREDICTOR Pi"
   exp_check "$@"
 }
@@ -98,6 +117,7 @@ check_inputs() {  # all checks: predictor host, /base_command + clocks, predicto
 check_base_command() { exp_check --only base_command; }
 check_predictor() { check_predictor_host && exp_check --only predictor; }
 check_prediction_rate() { exp_check --only rate; }
+check_tag() { exp_check --only tag; }
 prediction_rate() { exp_check --only rate --rate-only; }   # predictions/s, number only
 
 control_log() {  # output of the running gimbal.launch.py (started by launch_bg.sh), with the 5 s summaries

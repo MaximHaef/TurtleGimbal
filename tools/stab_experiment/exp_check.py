@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Checks before a run, in ONE ROS process: /base_command, the predictor, the prediction rate.
+"""Checks before a run, in ONE ROS process: /base_command, the predictor, the prediction rate, the tag.
 
-    nice -n 19 python3 exp_check.py --model unet_m_all [--only base_command predictor rate]
+    nice -n 19 python3 exp_check.py --model unet_m_all [--only base_command predictor rate tag]
                                     [--meta FILE] [--rate-only]
 
 The earlier checks called the ros2 CLI about seven times (node list, param get, topic hz). Each call
@@ -13,6 +13,10 @@ listens ~6 s; common.sh runs it at nice 19.
 - predictor:    exactly one node /predictor, parameter model == --model. Where it runs is checked
                 by common.sh (pgrep), not here.
 - rate:         predictions/s on /gimbal/prediction >= --min-rate.
+- tag:          image feedback: /gimbal/tag (vision node) >= --min-tag-rate frames/s with the tag in
+                >= --min-tag-seen % of them, and /gimbal_control has vision_gain > 0 (--vision-gain,
+                the series' value) and a tag_calibration_file. Whether the calibration loaded is in
+                the launch log (common.sh).
 Prints one line per check, ERROR lines for failures; exit code 1 if any failed. --meta writes the
 results as YAML lines (for meta.yaml); --rate-only prints only the prediction rate (for loadtest.sh).
 """
@@ -22,11 +26,12 @@ import time
 
 import rclpy
 from geometry_msgs.msg import TwistStamped
-from gimbal_interfaces.msg import BaseMotionCandidates
+from gimbal_interfaces.msg import BaseMotionCandidates, TagObservation
 from rcl_interfaces.srv import GetParameters
 
 PREDICTOR_PARAMS = ('model', 'num_samples', 'predictor_period', 'inference_threads', 'mounting_file')
-CHECKS = ('base_command', 'predictor', 'rate')
+CONTROL_PARAMS = ('vision_gain', 'vision_deadband', 'vision_max_rate', 'tag_calibration_file')
+CHECKS = ('base_command', 'predictor', 'rate', 'tag')
 
 
 def param_value(v):
@@ -52,6 +57,9 @@ def main():
     p.add_argument('--model', required=True)
     p.add_argument('--min-rate', type=float, default=15.0)
     p.add_argument('--max-clock-ms', type=float, default=10.0)
+    p.add_argument('--min-tag-rate', type=float, default=10.0, help='processed frames/s on /gimbal/tag')
+    p.add_argument('--min-tag-seen', type=float, default=80.0, help='%% of those frames with the tag')
+    p.add_argument('--vision-gain', type=float, default=0.2, help='vision_gain of the series')
     p.add_argument('--seconds', type=float, default=6.0, help='listening time')
     p.add_argument('--only', nargs='+', choices=CHECKS, default=list(CHECKS))
     p.add_argument('--start-hint', default='', help='printed if no predictor is found')
@@ -67,15 +75,21 @@ def main():
     if 'rate' in a.only:
         node.create_subscription(BaseMotionCandidates, '/gimbal/prediction',
                                  lambda m: n_pred.__setitem__(0, n_pred[0] + 1), 10)
+    tags = []      # (detected, dx, dy)
+    if 'tag' in a.only:
+        node.create_subscription(TagObservation, '/gimbal/tag',
+                                 lambda m: tags.append((m.detected, m.dx, m.dy)), 10)
 
     # Discovery first (~1 s), then count for the rest of the time.
     t0 = time.time()
     while time.time() - t0 < 1.0:
         rclpy.spin_once(node, timeout_sec=0.05)
     ages.clear()
+    tags.clear()
     n_pred[0] = 0
     t_count = time.time()
     params, n_predictors, queried = None, 0, 'predictor' not in a.only
+    control = get_params(node, '/gimbal_control', CONTROL_PARAMS) if 'tag' in a.only else None
     while time.time() - t_count < a.seconds - 1.0:
         rclpy.spin_once(node, timeout_sec=0.05)
         if not queried and time.time() - t0 >= 2.5:   # nodes on the other Pi need a moment to be discovered
@@ -84,7 +98,8 @@ def main():
                                if name == 'predictor' and ns == '/')
             if n_predictors == 1:
                 params = get_params(node, '/predictor', PREDICTOR_PARAMS)
-    rate = n_pred[0] / (time.time() - t_count)
+    elapsed = time.time() - t_count
+    rate = n_pred[0] / elapsed
     node.destroy_node()
     rclpy.try_shutdown()
 
@@ -132,6 +147,36 @@ def main():
         meta.append(f'prediction_rate_at_rest: {rate:.1f}')
         if rate < a.min_rate:
             print(f"ERROR: fewer than {a.min_rate:.0f} predictions/s (predictor log: 'inference took', 'no context')")
+            ok = False
+    if 'tag' in a.only:
+        if control is None:
+            print('ERROR: /gimbal_control does not answer the parameter request')
+            ok = False
+        else:
+            meta.append('image_feedback:')
+            meta += [f"  {k}: '{v}'" for k, v in control.items()]
+            if abs(control['vision_gain'] - a.vision_gain) > 1e-9 or not control['tag_calibration_file']:
+                print(f"ERROR: gimbal_control has vision_gain {control['vision_gain']} and tag_calibration_file "
+                      f"'{control['tag_calibration_file']}'; the series needs gain {a.vision_gain} and a file")
+                ok = False
+        tag_rate = len(tags) / elapsed
+        seen = [t for t in tags if t[0]]
+        seen_pct = 100.0 * len(seen) / max(len(tags), 1)
+        line = f'/gimbal/tag: {tag_rate:.1f} frames/s, tag in {seen_pct:.0f} %'
+        if seen:
+            dx = sorted(t[1] for t in seen)[len(seen) // 2]
+            dy = sorted(t[2] for t in seen)[len(seen) // 2]
+            line += f', offset dx {dx:+.0f} dy {dy:+.0f} px (median)'
+            meta += [f'tag_offset_at_rest_px: [{dx:.1f}, {dy:.1f}]']
+        print(line)
+        meta += [f'tag_rate_at_rest: {tag_rate:.1f}', f'tag_seen_pct_at_rest: {seen_pct:.0f}']
+        if tag_rate < a.min_tag_rate:
+            print(f'ERROR: fewer than {a.min_tag_rate:.0f} tag frames/s (vision node not running, camera '
+                  "held by cam_stream/tag_logger, or the Pi overloaded; launch log 'vision')")
+            ok = False
+        elif seen_pct < a.min_tag_seen:
+            print(f'ERROR: the tag is in only {seen_pct:.0f} % of the frames (< {a.min_tag_seen:.0f} %): '
+                  'aim the robot at the tag')
             ok = False
     if a.meta:
         with open(a.meta, 'w') as f:

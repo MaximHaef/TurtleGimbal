@@ -140,3 +140,15 @@ def test_fast_pseudo_inverse_matches_damped_pinv():
                 np.testing.assert_allclose(_neg_pinv(J[:, cols], lam), -damped_pinv(J[:, cols], lam), atol=1e-9)
     J = kin.jacobian(np.zeros(3))[:, [0]]                      # lam = 0 with one joint: J Jᵀ is singular
     np.testing.assert_allclose(_neg_pinv(J, 0.0), -np.linalg.pinv(J), atol=1e-9)
+
+
+def test_feedback_rates_are_added_in_both_modes_only_for_enabled_joints():
+    fb = np.array([0.1, -0.05, 0.2])
+    for mode in (FEEDBACK_ONLY, PREDICTION_ASSISTED):
+        ctl = Controller(config(enabled=(True, True, False), damping=0.01), np.zeros(3))
+        sig = ctl.step(10.0, DT, mode, (10.0, np.zeros(3)), None, np.zeros(3), fb)
+        np.testing.assert_allclose(sig.q_dot_fb, [0.1, -0.05, 0.0])
+        np.testing.assert_allclose(sig.q_dot_cmd, [0.1, -0.05, 0.0])
+    ctl = Controller(config(), np.zeros(3))
+    sig = ctl.step(10.0, DT, FEEDBACK_ONLY, None, None, np.zeros(3), fb)     # IMU stale: hold
+    np.testing.assert_array_equal(sig.q_dot_cmd, 0.0)
