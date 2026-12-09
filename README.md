@@ -44,7 +44,7 @@ keyboard / excitation ──/cmd_vel──► base_command (robot Pi) ──► 
 
 | Node | Package | What it does | Timing |
 |---|---|---|---|
-| `predictor` | `gimbal_predictor` | Takes the latest command and recent IMU A history, rolls out the physical model of the robot (paper eqs. 4–6) and adds learned residuals from the flow-matching network (eq. 7). Publishes M candidate future trajectories of the base angular velocity. | Slower than the control loop. Separate process so inference never blocks control. |
+| `predictor` | `gimbal_predictor` | Runs on the gimbal Pi, or on the robot Pi if the gimbal Pi lacks CPU ([src/gimbal_predictor/ROBOT_PI.md](src/gimbal_predictor/ROBOT_PI.md)). Takes the latest command and recent IMU A history, rolls out the physical model of the robot (paper eqs. 4–6) and adds learned residuals from the flow-matching network (eq. 7). Publishes M candidate future trajectories of the base angular velocity. | Slower than the control loop. Separate process so inference never blocks control. |
 | `gimbal_control` | `gimbal_control` | Weights the candidates by how well they match IMU A (eq. 8), takes the weighted prediction one actuation delay ahead (eq. 9), turns it into feedforward joint rates (eq. 10), limits them and integrates them into position setpoints for the motors (eq. 11). `feedback_only` uses the live IMU A rate instead of the prediction, and so does `prediction_assisted` while no prediction is valid. Visual feedback is not wired yet. See [src/gimbal_control/README.md](src/gimbal_control/README.md). Stops the motors safely on any fault. | Fixed rate with period Δt. |
 | `vision` | `gimbal_vision` | Computes the camera orientation error from images and publishes it with the image timestamp. | Once per camera frame. |
 
@@ -76,7 +76,7 @@ paper_figures/        figures for the paper
 
 ## Connecting to the robot Pi
 
-The robot Pi runs Ubuntu 22.04 with ROS2 Humble; its workspace is `~/kobuki_ws` (packages `base_command`, `base_teleop`). From a laptop on the robot's network (192.168.50.x):
+The robot Pi runs Ubuntu 22.04 with ROS2 Humble; its workspace is `~/kobuki_ws` (packages `base_command`, `base_teleop`, and `gimbal_interfaces`, `gimbal_predictor`, `gimbal_bringup` if the predictor runs there). From a laptop on the robot's network (192.168.50.x):
 
 ```bash
 ssh hungchun@192.168.50.175

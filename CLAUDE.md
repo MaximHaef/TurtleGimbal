@@ -5,8 +5,8 @@ Full spec: [ARCHITECTURE.md](ARCHITECTURE.md). Method and equation numbers: [Bra
 
 ## System
 
-- **Robot:** Kobuki (TurtleBot 2) with its own Raspberry Pi, ROS2 Humble, driver `kobuki_node` (listens on `/commands/velocity`; publishes `/joint_states`, `/odom`, and its built-in gyro on `/sensors/imu_data(_raw)`). Never modify `kobuki_node` or the firmware. The only project node on the robot Pi is `base_command`.
-- **Gimbal Pi** (Raspberry Pi 4, Ubuntu Server, ROS2 Humble): runs all gimbal software and normally sends the robot's commands. Wired Ethernet to the robot Pi, chrony time sync.
+- **Robot:** Kobuki (TurtleBot 2) with its own Raspberry Pi, ROS2 Humble, driver `kobuki_node` (listens on `/commands/velocity`; publishes `/joint_states`, `/odom`, and its built-in gyro on `/sensors/imu_data(_raw)`). Never modify `kobuki_node` or the firmware. Project nodes on the robot Pi: `base_command`, and optionally `predictor` (`gimbal_bringup/predictor.launch.py`, `src/gimbal_predictor/ROBOT_PI.md`), because the gimbal Pi lacks CPU for predictor + vision.
+- **Gimbal Pi** (Raspberry Pi 4, Ubuntu Server, ROS2 Humble): runs the gimbal software (the predictor may run on the robot Pi instead) and normally sends the robot's commands. Wired Ethernet to the robot Pi, chrony time sync.
 - **Gimbal:** yaw (outer, base z) → pitch (middle, local y) → roll (inner, local x). `q = [ψ, θ, φ]`.
 - **Motors:** DC motors with encoders, velocity mode. Where the velocity PI loop runs is not decided.
 - **IMU A:** on the gimbal base, measures base angular velocity ω_gyr, the ground truth for the predictor after bias correction and rotation into the base frame B. Its accelerometer is only used for calibration and the mounting rotation ᴮR_A, not by the predictor. `imu_node` reads it over I2C and publishes `/gimbal/imu_a`; the predictor and `gimbal_control` subscribe. **There is no IMU B** (camera-frame IMU, removed 2026-12-07): the paper calls IMU A just "the IMU" (Paper_changes.md §10); code and topics keep the name `imu_a`.
@@ -37,7 +37,7 @@ u_k = (v_cmd, ω_z,cmd) comes from `/base_command` (`twist.linear.x`, `twist.ang
 
 ## Workspace
 
-The repo root is the colcon workspace. Packages in `src/` (all `ament_python` except `gimbal_interfaces`, which is `ament_cmake` for the custom messages): `gimbal_interfaces`, `gimbal_predictor`, `gimbal_control`, `gimbal_vision`, `gimbal_bringup` (launch file + `config/gimbal.yaml`), `base_teleop` (command sources + `data_collection.launch.py`), and `base_command` (deployed to and built on the robot Pi). Build with `colcon build`, run with `ros2 launch gimbal_bringup gimbal.launch.py`. Tests: `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 colcon test` (a `typeguard` plugin in `~/.local` breaks pytest otherwise).
+The repo root is the colcon workspace. Packages in `src/` (all `ament_python` except `gimbal_interfaces`, which is `ament_cmake` for the custom messages): `gimbal_interfaces`, `gimbal_predictor`, `gimbal_control`, `gimbal_vision`, `gimbal_bringup` (launch file + `config/gimbal.yaml`), `base_teleop` (command sources + `data_collection.launch.py`), and `base_command` (deployed to and built on the robot Pi). Build with `colcon build`, run with `ros2 launch gimbal_bringup gimbal.launch.py` (`predictor:=false` when the predictor runs on the robot Pi). Tests: `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 colcon test` (a `typeguard` plugin in `~/.local` breaks pytest otherwise).
 
 ## Stack
 

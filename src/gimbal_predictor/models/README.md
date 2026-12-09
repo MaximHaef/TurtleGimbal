@@ -81,7 +81,7 @@ On the laptop, `pip install --user onnx onnxruntime` may upgrade numpy to 2.x, w
 
 **Budget:** a prediction arrives one inference time after t_k and must last until the next one plus T_a. With F·Δt = 200 ms and T_a ≈ 20–50 ms, that is roughly 2 · inference + T_a ≤ 200 ms, so **p95 ≤ ~70 ms** for the configuration in use.
 
-Full lab test (install, benchmark, live run with the robot, bags): [../TESTING.md](../TESTING.md). Benchmark only:
+Full lab test (install, benchmark, live run with the robot, bags): [../TESTING.md](../TESTING.md). Running the predictor on the robot Pi instead: [../ROBOT_PI.md](../ROBOT_PI.md). Benchmark only:
 
 1. `pip install onnxruntime`, then `colcon build --packages-select gimbal_interfaces gimbal_predictor` and `source install/setup.bash`. `ros2 run gimbal_predictor bench_models --help` works.
 2. No other gimbal nodes running, cooling as in operation. Quick pass over all models (a few minutes; the big flow models at M = 32 take seconds per call):

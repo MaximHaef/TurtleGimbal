@@ -88,7 +88,7 @@ All inertial data used by the controller comes from the gimbal IMU, IMU A (Sec. 
 
 #### base_command node (robot Pi, package `base_command`)
 
-The only project node on the robot Pi. `kobuki_node` and the firmware are not modified.
+The only project node on the robot Pi besides the predictor, when the predictor runs there (§4.2). `kobuki_node` and the firmware are not modified.
 
 - Subscribes to `/cmd_vel` and holds the latest request.
 - Every 1/`publish_rate` s: uses the held request, or zero if none arrived within `request_timeout` (the robot stops if the source or the network fails), applies the wheel-speed limit, and publishes the result to `/commands/velocity` and, stamped, to `/base_command`.
@@ -106,6 +106,7 @@ Any other machine can drive the robot by publishing `/cmd_vel`; only one source 
 ### 4.2 Predictor node
 
 - Runs in its own process, so that inference never blocks the control loop.
+- **Where:** on the gimbal Pi (`gimbal.launch.py`), or on the robot Pi when the gimbal Pi has too little CPU for the predictor and vision together (2026-12-09): `gimbal_bringup/predictor.launch.py` there (1 ONNX Runtime thread, `nice 10`, optional fixed cores, so `base_command`'s stop keeps its timing) and `gimbal.launch.py predictor:=false` on the gimbal Pi. `/base_command` and `/odom` are then local, IMU A crosses the cable. Deployment and load test: `src/gimbal_predictor/ROBOT_PI.md`.
 - Subscribes to `/base_command` and builds the context C_k from the last L commands u = (v_cmd, ω_z,cmd), the odometry speed v at t_k, and the last H IMU A gyro samples ω, calibrated and rotated into the base frame B (Paper_changes.md §7; normalization is inside the network module). A command older than `command_timeout` is not used; the predictor then publishes no prediction and gimbal_control falls back to feedback-only.
 - Rolls out the physical model and adds residuals sampled by flow matching (eq. 7, N Euler steps). The residual covers the angular velocity ω only (d_r = 3), as in the paper. The physical model is eq. (6) driven directly by u_k. The wheel-speed limit is already applied by `base_command`, and eq. (5) is not used here. Time constants τ_v and τ_ω.
 - **Physical model (implemented, `physical_model.py`):**
@@ -115,7 +116,7 @@ Any other machine can drive the robot by publishing `/cmd_vel`; only one source 
     - angular velocity [0, 0, ω_z]
     - translational acceleration [dv/dt, v·ω_z, 0] (forward + centripetal, without gravity); not used by the method, `BaseMotionPrediction.linear_acceleration`
   - **With a model,** ω_z(t_k) is the newest IMU A gyro sample (in B), as in training, not the Kobuki gyro, which lags IMU A by 40–50 ms (Paper_changes.md §7), and Δt, F, τ_v, τ_ω and the timeouts come from the model.
-  - **Clocks:** all inputs are stamped on the robot Pi and only compared with each other. Whether the command is current is judged by its arrival time on the gimbal Pi, so a clock offset between the Pis does not stop the predictor.
+  - **Clocks:** all inputs are stamped on the robot Pi and only compared with each other. Whether the command is current is judged by its arrival time at the predictor, so a clock offset between the Pis does not stop the predictor.
   - **Parameters** in `gimbal.yaml`: `tau_v`, `tau_omega` (measured); `horizon_dt` (= Δt) and `horizon_steps` (= F) are TBD, and the node does not start without them.
 - **Model selection (implemented):** parameter `model` in `gimbal.yaml` or `ros2 launch gimbal_bringup gimbal.launch.py model:=<name>`: a folder in `src/gimbal_predictor/models/` (`model.onnx` + `model.yaml` with the training settings, written by `tools/flow_predictor/export_onnx.py`), a path to such a folder, or `none` (physical model only). Shipped: `unet_m_all` (default; floor + chopsticks data), `unet_m` (floor only), `unet_s` (small flow U-Nets, N = 4, sized for the Pi 4), `unet_mse`, `dit_mse` (deterministic, M = 1), and the large flow models `unet`, `dit` (N = 10, too slow for the Pi 4). Inference time on the Pi: `ros2 run gimbal_predictor bench_models` (checklist in the models README). Details and conditions (clock sync, IMU A rate, calibration, mounting): `src/gimbal_predictor/models/README.md`.
 - **Context (implemented, `context.py`):** the same vector as `make_windows` (checked by `tools/flow_predictor/test_export.py`), rejected with the same gap and timeout limits. IMU A (gimbal-Pi stamps) is compared with t_k (robot-Pi stamp), as in the training data, so the Pis must be synced (T5).
@@ -158,7 +159,7 @@ Any other machine can drive the robot by publishing `/cmd_vel`; only one source 
 
 | ID | Requirement |
 |---|---|
-| F1 | Drive the base from the gimbal Pi (or any other ROS2 machine) and receive the executed command, stamped, on the gimbal Pi. The Kobuki driver and firmware are not modified; `base_command` is the only project node on the robot Pi. |
+| F1 | Drive the base from the gimbal Pi (or any other ROS2 machine) and receive the executed command, stamped, on the gimbal Pi. The Kobuki driver and firmware are not modified; the only project nodes on the robot Pi are `base_command` and, optionally, the predictor (§4.2). |
 | F2 | Read the angular velocity of IMU A (gimbal base) on the gimbal Pi at the control rate. (IMU B was removed, Paper_changes.md §10.) |
 | F3 | Predict the base angular velocity over a horizon of F steps, as M candidate trajectories (physical model plus learned residual). |
 | F4 | Weight the candidates with the IMU A gyro (eq. 8) and provide the weighted prediction at t + T_a (eq. 9). |
