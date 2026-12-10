@@ -1,0 +1,8 @@
+fit in 149 s
+length scales (standardized features): w_cmd(0) 0.59, w_cmd(-60ms) 0.71, w_cmd(-140ms) 420.46, w_cmd(-280ms) 34.83, v_cmd(0) 0.16, v_cmd(-140ms) 0.88, v_cmd(-280ms) 1.95, wz(0) 0.33, wz(-30ms) 0.50, v_odom 0.20, wy(0) 0.35, wy(-30ms) 0.92, wx(0) 0.72 | s 0.033, NLL/dim -4.1500
+length scales (standardized features): w_cmd(0) 0.59, w_cmd(-60ms) 0.71, w_cmd(-140ms) 420.46, w_cmd(-280ms) 34.83, v_cmd(0) 0.16, v_cmd(-140ms) 0.88, v_cmd(-280ms) 1.95, wz(0) 0.33, wz(-30ms) 0.50, v_odom 0.20, wy(0) 0.35, wy(-30ms) 0.92, wx(0) 0.72 | s 0.033, NLL/dim -4.1500
+gimbal_floor_s4 {'objective': 0.011051286210401952, 'p0': 0.0, 'p1': 0.0} /home/maxim/Documents/gimbal_project/TurtleGimbal/runs/gp_baseline/all/cmd_tune_gimbal_floor_s4.json
+chopsticks_random_s4 {'objective': 0.023434720884380505, 'p0': 0.0, 'p1': 0.0} /home/maxim/Documents/gimbal_project/TurtleGimbal/runs/gp_baseline/all/cmd_tune_chopsticks_random_s4.json
+length scales (standardized features): w_cmd(0) 0.59, w_cmd(-60ms) 0.71, w_cmd(-140ms) 420.46, w_cmd(-280ms) 34.83, v_cmd(0) 0.16, v_cmd(-140ms) 0.88, v_cmd(-280ms) 1.95, wz(0) 0.33, wz(-30ms) 0.50, v_odom 0.20, wy(0) 0.35, wy(-30ms) 0.92, wx(0) 0.72 | s 0.033, NLL/dim -4.1500
+gimbal_floor_s5 {'objective': 0.011051286210401952, 'p0': 0.0, 'p1': 0.0} yaw RMSE 50 / 100 ms: [98.0, 106.3] /home/maxim/Documents/gimbal_project/TurtleGimbal/runs/gp_baseline/all/perorigin_gimbal_floor_s5_s1_cmd.npz
+chopsticks_random_s5 {'objective': 0.023434720884380505, 'p0': 0.0, 'p1': 0.0} yaw RMSE 50 / 100 ms: [131.2, 151.4] /home/maxim/Documents/gimbal_project/TurtleGimbal/runs/gp_baseline/all/perorigin_chopsticks_random_s5_s1_cmd.npz

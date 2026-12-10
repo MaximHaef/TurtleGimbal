@@ -1,0 +1,140 @@
+wx nu 1.5 h  1: sigma_f   17.5 mrad/s, ell  31.3 ms, sigma_n 12.05 mrad/s, mu -0.00 mrad/s, NLL/dim -3.5801 (25 s)
+wx nu 1.5 h  3: sigma_f   17.1 mrad/s, ell  32.8 ms, sigma_n 12.84 mrad/s, mu -0.02 mrad/s, NLL/dim -3.5522 (31 s)
+wx nu 1.5 h 10: sigma_f   16.6 mrad/s, ell  36.4 ms, sigma_n 14.23 mrad/s, mu -0.01 mrad/s, NLL/dim -3.5041 (56 s)
+wx nu 1.5 h 30: sigma_f   16.2 mrad/s, ell  40.0 ms, sigma_n 15.77 mrad/s, mu +0.00 mrad/s, NLL/dim -3.4448 (131 s)
+wx nu 2.5 h  1: sigma_f   17.1 mrad/s, ell  30.1 ms, sigma_n 12.49 mrad/s, mu -0.00 mrad/s, NLL/dim -3.5786 (30 s)
+wx nu 2.5 h  3: sigma_f   16.8 mrad/s, ell  31.2 ms, sigma_n 13.20 mrad/s, mu -0.02 mrad/s, NLL/dim -3.5514 (34 s)
+wx nu 2.5 h 10: sigma_f   16.3 mrad/s, ell  34.5 ms, sigma_n 14.49 mrad/s, mu -0.01 mrad/s, NLL/dim -3.5040 (53 s)
+wx nu 2.5 h 30: sigma_f   16.0 mrad/s, ell  38.0 ms, sigma_n 15.97 mrad/s, mu +0.00 mrad/s, NLL/dim -3.4453 (149 s)
+wy nu 1.5 h  1: sigma_f   57.8 mrad/s, ell  27.3 ms, sigma_n  0.00 mrad/s, mu +0.18 mrad/s, NLL/dim -3.1110 (54 s)
+wy nu 1.5 h  3: sigma_f   59.0 mrad/s, ell  27.0 ms, sigma_n  2.08 mrad/s, mu -0.04 mrad/s, NLL/dim -3.0761 (36 s)
+wy nu 1.5 h 10: sigma_f   57.9 mrad/s, ell  25.6 ms, sigma_n  4.57 mrad/s, mu +0.12 mrad/s, NLL/dim -3.0343 (56 s)
+wy nu 1.5 h 30: sigma_f   57.9 mrad/s, ell  24.4 ms, sigma_n  6.09 mrad/s, mu +0.13 mrad/s, NLL/dim -2.9909 (128 s)
+wy nu 2.5 h  1: sigma_f   55.7 mrad/s, ell  20.2 ms, sigma_n  0.00 mrad/s, mu +0.17 mrad/s, NLL/dim -3.1086 (64 s)
+wy nu 2.5 h  3: sigma_f   57.0 mrad/s, ell  20.2 ms, sigma_n  2.43 mrad/s, mu -0.01 mrad/s, NLL/dim -3.0722 (35 s)
+wy nu 2.5 h 10: sigma_f   56.1 mrad/s, ell  20.1 ms, sigma_n  6.34 mrad/s, mu +0.09 mrad/s, NLL/dim -3.0277 (53 s)
+wy nu 2.5 h 30: sigma_f   56.2 mrad/s, ell  19.6 ms, sigma_n  7.98 mrad/s, mu +0.11 mrad/s, NLL/dim -2.9832 (144 s)
+wz nu 1.5 h  1: sigma_f  152.4 mrad/s, ell  66.9 ms, sigma_n  0.00 mrad/s, mu -0.15 mrad/s, NLL/dim -3.0792 (53 s)
+wz nu 1.5 h  3: sigma_f  160.9 mrad/s, ell  68.2 ms, sigma_n  1.91 mrad/s, mu -0.29 mrad/s, NLL/dim -3.0443 (25 s)
+wz nu 1.5 h 10: sigma_f  163.0 mrad/s, ell  67.9 ms, sigma_n  3.76 mrad/s, mu -1.28 mrad/s, NLL/dim -3.0200 (41 s)
+wz nu 1.5 h 30: sigma_f  186.1 mrad/s, ell  73.0 ms, sigma_n  4.20 mrad/s, mu -1.43 mrad/s, NLL/dim -3.0072 (124 s)
+wz nu 2.5 h  1: sigma_f  137.6 mrad/s, ell  41.8 ms, sigma_n  1.74 mrad/s, mu -0.41 mrad/s, NLL/dim -3.1845 (27 s)
+wz nu 2.5 h  3: sigma_f  144.7 mrad/s, ell  42.9 ms, sigma_n  2.64 mrad/s, mu -0.43 mrad/s, NLL/dim -3.1525 (44 s)
+wz nu 2.5 h 10: sigma_f  150.4 mrad/s, ell  44.4 ms, sigma_n  4.35 mrad/s, mu -1.24 mrad/s, NLL/dim -3.1219 (48 s)
+wz nu 2.5 h 30: sigma_f  172.3 mrad/s, ell  47.1 ms, sigma_n  5.11 mrad/s, mu -1.44 mrad/s, NLL/dim -3.0919 (121 s)
+/home/maxim/Documents/gimbal_project/TurtleGimbal/runs/gp_baseline/all/hp.json
+gimbal_floor_s4: 4096/10913 origins, 40 s
+gimbal_floor_s4: 8192/10913 origins, 81 s
+gimbal_floor_s4: 10913/10913 origins, 110 s
+{
+ "wx": {
+  "objective": 0.00014060996574242817,
+  "nu": 2.5,
+  "h": 1,
+  "p0": 0.03,
+  "p1": 0.001
+ },
+ "wy": {
+  "objective": 0.0026808493625386774,
+  "nu": 1.5,
+  "h": 3,
+  "p0": 0.0,
+  "p1": 0.0
+ },
+ "wz": {
+  "objective": 0.009120858903727614,
+  "nu": 2.5,
+  "h": 3,
+  "p0": 0.0,
+  "p1": 0.0
+ }
+}
+/home/maxim/Documents/gimbal_project/TurtleGimbal/runs/gp_baseline/all/tune_gimbal_floor_s4.json
+chopsticks_random_s4: 4096/5993 origins, 40 s
+chopsticks_random_s4: 5993/5993 origins, 61 s
+{
+ "wx": {
+  "objective": 0.0010171378832972893,
+  "nu": 2.5,
+  "h": 30,
+  "p0": 0.0,
+  "p1": 0.0
+ },
+ "wy": {
+  "objective": 0.005495938679849689,
+  "nu": 1.5,
+  "h": 3,
+  "p0": 0.0,
+  "p1": 0.0
+ },
+ "wz": {
+  "objective": 0.01814940037115019,
+  "nu": 2.5,
+  "h": 1,
+  "p0": 0.0,
+  "p1": 0.0
+ }
+}
+/home/maxim/Documents/gimbal_project/TurtleGimbal/runs/gp_baseline/all/tune_chopsticks_random_s4.json
+gimbal_floor_s5 parameters from gimbal_floor_s4 {'wx': {'objective': 0.00014060996574242817, 'nu': 2.5, 'h': 1, 'p0': 0.03, 'p1': 0.001}, 'wy': {'objective': 0.0026808493625386774, 'nu': 1.5, 'h': 3, 'p0': 0.0, 'p1': 0.0}, 'wz': {'objective': 0.009120858903727614, 'nu': 2.5, 'h': 3, 'p0': 0.0, 'p1': 0.0}}
+gimbal_floor_s5: 4096/21738 origins, 1 s
+gimbal_floor_s5: 8192/21738 origins, 1 s
+gimbal_floor_s5: 12288/21738 origins, 2 s
+gimbal_floor_s5: 16384/21738 origins, 2 s
+gimbal_floor_s5: 20480/21738 origins, 2 s
+gimbal_floor_s5: 21738/21738 origins, 3 s
+  period 50 ms, yaw RMSE mrad/s: gp 105.6, physical 112.5, mse 51.1
+  period 100 ms, yaw RMSE mrad/s: gp 110.8, physical 121.0, mse 70.8
+/home/maxim/Documents/gimbal_project/TurtleGimbal/runs/gp_baseline/all/perorigin_gimbal_floor_s5_s1.npz
+chopsticks_random_s5 parameters from chopsticks_random_s4 {'wx': {'objective': 0.0010171378832972893, 'nu': 2.5, 'h': 30, 'p0': 0.0, 'p1': 0.0}, 'wy': {'objective': 0.005495938679849689, 'nu': 1.5, 'h': 3, 'p0': 0.0, 'p1': 0.0}, 'wz': {'objective': 0.01814940037115019, 'nu': 2.5, 'h': 1, 'p0': 0.0, 'p1': 0.0}}
+chopsticks_random_s5: 4096/11452 origins, 1 s
+chopsticks_random_s5: 8192/11452 origins, 1 s
+chopsticks_random_s5: 11452/11452 origins, 2 s
+  period 50 ms, yaw RMSE mrad/s: gp 140.2, physical 144.3, mse 80.6
+  period 100 ms, yaw RMSE mrad/s: gp 150.1, physical 160.7, mse 107.6
+/home/maxim/Documents/gimbal_project/TurtleGimbal/runs/gp_baseline/all/perorigin_chopsticks_random_s5_s1.npz
+
+gimbal_floor_s5 (21738 origins, 435 blocks), yaw, mrad/s
+  [all, n 21738]
+    period 50ms: gp 105.6, physical 112.5, mse 51.1, flow16 eq8 44.3, flow256 eq8 43.5, flow16 mean 45.0, gaussA 42.6
+      gp - physical -6.9 [-8.4, -5.5], gp - mse +54.5 [+48.4, +60.6], gp - flow16 eq8 +61.3 [+54.8, +67.7], gp - flow256 eq8 +62.1 [+55.5, +68.5], gp - flow16 mean +60.6 [+54.2, +67.0], gp - gaussA +63.0 [+56.1, +69.4]
+    period 100ms: gp 110.8, physical 121.0, mse 70.8, flow16 eq8 67.0, flow256 eq8 66.1, flow16 mean 67.4, gaussA 65.7
+      gp - physical -10.1 [-11.8, -8.6], gp - mse +40.0 [+36.3, +43.4], gp - flow16 eq8 +43.9 [+39.9, +47.5], gp - flow256 eq8 +44.7 [+40.8, +48.3], gp - flow16 mean +43.4 [+39.6, +47.1], gp - gaussA +45.1 [+41.1, +48.8]
+  [since 0-0.2, n 1918]
+    period 50ms: gp 296.4, physical 312.7, mse 119.8, flow16 eq8 101.2, flow256 eq8 99.6, flow16 mean 103.9, gaussA 98.0
+      gp - physical -16.3 [-20.7, -11.8], gp - mse +176.5 [+156.4, +197.5], gp - flow16 eq8 +195.1 [+173.6, +217.6], gp - flow256 eq8 +196.7 [+175.4, +219.7], gp - flow16 mean +192.5 [+171.3, +214.6], gp - gaussA +198.4 [+176.2, +221.5]
+    period 100ms: gp 265.6, physical 278.5, mse 111.9, flow16 eq8 95.5, flow256 eq8 93.5, flow16 mean 97.6, gaussA 91.9
+      gp - physical -12.8 [-17.8, -8.0], gp - mse +153.7 [+136.6, +170.7], gp - flow16 eq8 +170.1 [+151.7, +188.5], gp - flow256 eq8 +172.1 [+154.0, +190.5], gp - flow16 mean +168.0 [+150.4, +186.1], gp - gaussA +173.7 [+154.7, +192.8]
+  [since 0.2-0.4, n 1747]
+    period 50ms: gp 98.6, physical 109.9, mse 60.6, flow16 eq8 52.2, flow256 eq8 51.4, flow16 mean 52.4, gaussA 50.5
+      gp - physical -11.4 [-15.7, -7.3], gp - mse +38.0 [+33.2, +42.6], gp - flow16 eq8 +46.4 [+41.2, +51.4], gp - flow256 eq8 +47.1 [+41.8, +52.1], gp - flow16 mean +46.1 [+41.1, +51.1], gp - gaussA +48.0 [+42.6, +53.3]
+    period 100ms: gp 96.4, physical 113.0, mse 58.3, flow16 eq8 50.8, flow256 eq8 50.0, flow16 mean 51.0, gaussA 48.7
+      gp - physical -16.6 [-20.7, -12.4], gp - mse +38.1 [+33.5, +43.1], gp - flow16 eq8 +45.6 [+40.7, +50.7], gp - flow256 eq8 +46.4 [+41.3, +51.4], gp - flow16 mean +45.4 [+40.5, +50.5], gp - gaussA +47.7 [+42.5, +52.9]
+  [since 0.4-inf, n 15193]
+    period 50ms: gp 58.6, physical 64.2, mse 36.9, flow16 eq8 33.4, flow256 eq8 32.7, flow16 mean 33.5, gaussA 31.8
+      gp - physical -5.6 [-7.0, -4.2], gp - mse +21.7 [+19.7, +23.5], gp - flow16 eq8 +25.3 [+23.3, +27.2], gp - flow256 eq8 +26.0 [+24.0, +27.9], gp - flow16 mean +25.1 [+23.2, +27.1], gp - gaussA +26.8 [+24.8, +28.7]
+    period 100ms: gp 85.3, physical 97.1, mse 71.1, flow16 eq8 69.8, flow256 eq8 69.1, flow16 mean 70.0, gaussA 68.9
+      gp - physical -11.8 [-13.3, -10.2], gp - mse +14.2 [+12.3, +16.3], gp - flow16 eq8 +15.5 [+13.3, +17.9], gp - flow256 eq8 +16.3 [+14.1, +18.7], gp - flow16 mean +15.3 [+13.2, +17.7], gp - gaussA +16.4 [+14.2, +18.9]
+
+chopsticks_random_s5 (11452 origins, 230 blocks), yaw, mrad/s
+  [all, n 11452]
+    period 50ms: gp 140.2, physical 144.3, mse 80.6, flow16 eq8 75.2, flow256 eq8 74.1, flow16 mean 76.1, gaussA 72.9
+      gp - physical -4.1 [-5.7, -2.5], gp - mse +59.7 [+51.8, +67.3], gp - flow16 eq8 +65.0 [+57.4, +72.8], gp - flow256 eq8 +66.2 [+58.3, +74.0], gp - flow16 mean +64.2 [+56.6, +71.8], gp - gaussA +67.4 [+59.5, +75.4]
+    period 100ms: gp 150.1, physical 160.7, mse 107.6, flow16 eq8 103.9, flow256 eq8 102.7, flow16 mean 104.9, gaussA 100.7
+      gp - physical -10.6 [-12.6, -8.5], gp - mse +42.5 [+37.8, +47.1], gp - flow16 eq8 +46.2 [+41.5, +50.9], gp - flow256 eq8 +47.4 [+42.6, +52.0], gp - flow16 mean +45.3 [+40.5, +49.9], gp - gaussA +49.5 [+44.6, +54.1]
+  [since 0-0.2, n 1657]
+    period 50ms: gp 308.9, physical 304.9, mse 153.4, flow16 eq8 141.1, flow256 eq8 139.2, flow16 mean 143.7, gaussA 137.7
+      gp - physical +4.0 [+0.1, +8.0], gp - mse +155.5 [+136.0, +174.5], gp - flow16 eq8 +167.8 [+147.2, +187.1], gp - flow256 eq8 +169.7 [+148.4, +189.5], gp - flow16 mean +165.2 [+144.9, +184.3], gp - gaussA +171.2 [+149.2, +191.6]
+    period 100ms: gp 277.3, physical 270.5, mse 141.2, flow16 eq8 128.3, flow256 eq8 125.7, flow16 mean 132.2, gaussA 124.2
+      gp - physical +6.8 [+1.9, +11.9], gp - mse +136.0 [+119.3, +153.1], gp - flow16 eq8 +149.0 [+131.4, +166.2], gp - flow256 eq8 +151.6 [+133.5, +169.0], gp - flow16 mean +145.0 [+127.6, +161.6], gp - gaussA +153.1 [+134.3, +171.0]
+  [since 0.2-0.4, n 1580]
+    period 50ms: gp 111.8, physical 121.8, mse 73.8, flow16 eq8 67.0, flow256 eq8 66.1, flow16 mean 67.1, gaussA 66.0
+      gp - physical -10.0 [-13.3, -6.8], gp - mse +37.9 [+31.0, +44.3], gp - flow16 eq8 +44.7 [+37.5, +51.5], gp - flow256 eq8 +45.7 [+38.3, +52.5], gp - flow16 mean +44.7 [+37.4, +51.5], gp - gaussA +45.7 [+38.6, +52.6]
+    period 100ms: gp 108.0, physical 126.0, mse 72.2, flow16 eq8 66.0, flow256 eq8 65.1, flow16 mean 66.2, gaussA 65.1
+      gp - physical -18.0 [-21.3, -14.4], gp - mse +35.8 [+29.2, +42.0], gp - flow16 eq8 +42.0 [+35.6, +48.5], gp - flow256 eq8 +42.9 [+36.2, +49.8], gp - flow16 mean +41.8 [+35.6, +48.5], gp - gaussA +43.0 [+35.7, +50.2]
+  [since 0.4-inf, n 7965]
+    period 50ms: gp 77.1, physical 87.6, mse 58.0, flow16 eq8 55.7, flow256 eq8 54.7, flow16 mean 56.0, gaussA 53.1
+      gp - physical -10.4 [-12.4, -8.5], gp - mse +19.2 [+16.3, +21.9], gp - flow16 eq8 +21.5 [+18.2, +24.6], gp - flow256 eq8 +22.5 [+19.3, +25.6], gp - flow16 mean +21.2 [+17.9, +24.4], gp - gaussA +24.0 [+20.9, +27.3]
+    period 100ms: gp 118.7, physical 137.0, mse 107.0, flow16 eq8 106.0, flow256 eq8 105.1, flow16 mean 106.3, gaussA 102.6
+      gp - physical -18.3 [-20.5, -15.8], gp - mse +11.7 [+9.5, +14.0], gp - flow16 eq8 +12.8 [+10.3, +15.3], gp - flow256 eq8 +13.7 [+11.2, +16.2], gp - flow16 mean +12.4 [+10.0, +14.9], gp - gaussA +16.2 [+13.8, +18.7]
+/home/maxim/Documents/gimbal_project/TurtleGimbal/runs/gp_baseline/all/summary.json

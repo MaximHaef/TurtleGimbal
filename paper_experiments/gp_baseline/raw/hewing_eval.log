@@ -1,0 +1,36 @@
+gimbal_floor_s5: 1024/21738 origins, 18 s
+gimbal_floor_s5: 2048/21738 origins, 34 s
+gimbal_floor_s5: 3072/21738 origins, 51 s
+gimbal_floor_s5: 4096/21738 origins, 66 s
+gimbal_floor_s5: 5120/21738 origins, 82 s
+gimbal_floor_s5: 6144/21738 origins, 98 s
+gimbal_floor_s5: 7168/21738 origins, 113 s
+gimbal_floor_s5: 8192/21738 origins, 129 s
+gimbal_floor_s5: 9216/21738 origins, 146 s
+gimbal_floor_s5: 10240/21738 origins, 163 s
+gimbal_floor_s5: 11264/21738 origins, 180 s
+gimbal_floor_s5: 12288/21738 origins, 198 s
+gimbal_floor_s5: 13312/21738 origins, 214 s
+gimbal_floor_s5: 14336/21738 origins, 231 s
+gimbal_floor_s5: 15360/21738 origins, 248 s
+gimbal_floor_s5: 16384/21738 origins, 263 s
+gimbal_floor_s5: 17408/21738 origins, 279 s
+gimbal_floor_s5: 18432/21738 origins, 294 s
+gimbal_floor_s5: 19456/21738 origins, 310 s
+gimbal_floor_s5: 20480/21738 origins, 326 s
+gimbal_floor_s5: 21504/21738 origins, 342 s
+gimbal_floor_s5: 21738/21738 origins, 350 s
+gimbal_floor_s5 {'objective': 0.015932262998861208, 'variant': 'lag40_80_160_n2000', 'p0': 'open', 'p1': 0.0} yaw RMSE 50 / 100 ms: [115.5, 122.9] /home/maxim/Documents/gimbal_project/TurtleGimbal/runs/gp_baseline/all/perorigin_gimbal_floor_s5_s1_hew.npz
+chopsticks_random_s5: 1024/11452 origins, 17 s
+chopsticks_random_s5: 2048/11452 origins, 34 s
+chopsticks_random_s5: 3072/11452 origins, 52 s
+chopsticks_random_s5: 4096/11452 origins, 69 s
+chopsticks_random_s5: 5120/11452 origins, 84 s
+chopsticks_random_s5: 6144/11452 origins, 102 s
+chopsticks_random_s5: 7168/11452 origins, 119 s
+chopsticks_random_s5: 8192/11452 origins, 136 s
+chopsticks_random_s5: 9216/11452 origins, 151 s
+chopsticks_random_s5: 10240/11452 origins, 167 s
+chopsticks_random_s5: 11264/11452 origins, 183 s
+chopsticks_random_s5: 11452/11452 origins, 188 s
+chopsticks_random_s5 {'objective': 0.030999411705577375, 'variant': 'lag0_n2000', 'p0': 'open', 'p1': 0.0} yaw RMSE 50 / 100 ms: [152.3, 165.0] /home/maxim/Documents/gimbal_project/TurtleGimbal/runs/gp_baseline/all/perorigin_chopsticks_random_s5_s1_hew.npz
