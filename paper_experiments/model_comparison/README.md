@@ -70,6 +70,32 @@ Yaw RMSE in mrad/s at T_a = 50 ms, predictor period 50 ms (full tables, also for
 6. **LSTM (Lu et al.).** On the floor it beats the MSE U-Net (50.7 vs 54.4 mrad/s, period 50 ms) and is 3–7 % behind the flow models; on the chopsticks it is level with the MSE U-Net (77.0 vs 76.2) and 7–12 % behind the flow models. At a 100 ms period it is 1–2 % worse than the MSE U-Net on both runs. On the Pi it takes 1.4 ms (p95 1.6 ms, 2 threads; U-Net L 8.5 ms), the cheapest network; a deterministic network still averages over the uncertain transient timing after command steps, which the flow candidates and eq. 8 handle. On the chopsticks validation run its 50 ms prediction was 1.7× worse than the MSE U-Net's in the windows where the command changes within the horizon (95.7 vs 55.1 mrad/s, `evaluate.py`, 129 windows at stride 10, so noisy).
 7. **Uncertainty (Table 3).** The candidates are too narrow at every M: the 90 % band covers 0.60–0.62 at M = 8 (ideal 0.70) and 0.71–0.74 at M = 32 (ideal 0.85). CRPS does not change with M (floor 22, chopsticks 39 mrad/s, vs a mean absolute error of 35 / 53 mrad/s for the MSE U-Net).
 
+## Stride-1 results (all test origins)
+
+`eval_stride1.py` scores the LSTM and U-Net S (M = 8, 16, 32; p0, p1 tuned on s4 at stride 2) on every s5 origin in the harness of [../gaussian_baseline/](../gaussian_baseline/). The origins, subsets and bootstrap are the same as there, and its MSE row equals that experiment's exactly. Summary: [raw/stride1/summary.json](raw/stride1/summary.json). Combined LaTeX table of all methods: [../comparison_table.tex](../comparison_table.tex) (`../comparison_table.py`).
+
+Yaw RMSE, mrad/s, T_a = 50 ms, period 50 ms, with the paired difference and 95 % block-bootstrap interval:
+
+| | Floor | Chopsticks |
+|---|---|---|
+| U-Net L, MSE | 51.1 | 80.6 |
+| LSTM (Lu et al.) | 48.3 | 79.6 |
+| U-Net S + eq. 8, M = 16 | 45.6 | 75.2 |
+| U-Net M + eq. 8, M = 16 | 44.3 | 75.2 |
+| LSTM − MSE U-Net | −2.9 [−4.8, −1.3] | −1.0 [−3.4, +1.2] |
+| U-Net S eq. 8 (M = 16) − LSTM | −2.7 [−3.8, −1.6] | −4.4 [−7.0, −1.7] |
+| U-Net S − U-Net M (both eq. 8, M = 16) | +1.2 [+0.4, +2.0] | −0.1 [−1.9, +1.6] |
+
+![Section of the floor test run](fig_det_vs_flow_section.png)
+
+*`fig_det_vs_flow_section.py`: floor s5, 315.9–318.2 s after the first window. This is the 2 s section with the largest summed gain of flow + eq. 8 (U-Net S, M = 8) over the deterministic U-Net L, plus 0.3 s before it. It is chosen for the gain, not typical. Predictor every ~50 ms (the origins nearest to a 50 ms grid). Each 10 ms tick uses the newest prediction for t + T_a. Section RMSE: 173 (deterministic) vs 95 mrad/s; whole run 51.1 vs 46.4. Most of the gain is the overshoot after the first command step (≈ 0.4 s). There the deterministic U-Net makes its single worst prediction of the floor run (t_k = 316.26 s, the origin with the largest error gap to flow + eq. 8). It cancels the physical model's response and predicts no motion for 100 ms, while the LSTM and the flow, given the same context, predict the swing. This is a failure of that network, not of the pipeline (its errors equal those of the evaluation). Only 3 origins of both test runs have a deterministic error > 500 mrad/s and > 3× that of flow + eq. 8. `fig_det_vs_flow_section.tex`: pgfplots version (reads the two `fig_det_vs_flow_section*.csv`).*
+
+![One prediction before and after the gyro samples](fig_det_vs_flow_period.png)
+
+*`fig_det_vs_flow_period.py`: the paper figure, one prediction at t_k = 352.44 s on the floor (40 ms after a command step). (a) At t_k the flow mean (U-Net S, M = 8) and the deterministic U-Net L almost coincide. Both predict the swing ~10 ms late: the error at t + T_a is 607 vs 569 mrad/s. (b) After 4 gyro samples eq. 8 puts the weight on the earliest candidates (ESS 1.4). The error at t + T_a is then 7 mrad/s, against 179 for the deterministic U-Net. The instant was found by searching both test runs for this pattern: flow mean within ~30 mrad/s of the deterministic U-Net at t_k, and eq. 8 below half of both errors at t + T_a after 4 samples. Over the whole 50 ms period at this origin, eq. 8 equals the plain mean (RMSE 302 vs deterministic 331), because the first samples carry no information yet. `fig_det_vs_flow_period.tex` is the pgfplots figure for the paper, with captions and the numbers filled in. It reads `Data/fig_det_vs_flow_period_{pred,gyro,cmd}.csv` (`--csv-prefix` sets the folder; `--inline` puts the data into the .tex).*
+
+On all origins the ranking of the stride-10 replays holds. The flow models beat both deterministic networks, and U-Net S at M = 16 is within 1.2 mrad/s of U-Net M at M = 16 on the floor and level on the chopsticks, at about half the Pi time.
+
 ## Limits and open items
 
 - **The test RMSE depends on which origins the replay uses.** `replay_weighting.py` takes every 10th origin (stride 10). With U-Net M at M = 16 (`../multimodality/find_examples.py`, same timing), the five offsets of that subsampling give floor eq. 8 RMSEs of 42.7–48.3 mrad/s and chopsticks 70.1–80.5 mrad/s. That spread is larger than the differences between flow configurations. Comparisons within one subset are paired and more stable: eq. 8 vs MSE −9 to −18 % (floor) and −3 to −11 % (chopsticks) over the five offsets, eq. 8 vs plain mean +0.2 to −3.3 %. **Before the paper: rerun the replays with `--stride 1`** (all origins).

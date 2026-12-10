@@ -33,5 +33,8 @@ for r in gimbal_floor_s5 chopsticks_random_s5; do
   rep lstm_all/replay_$r lstm_all_$r
   cp runs/lstm_all/eval_$r.txt $OUT/eval/lstm_all_$r.txt
 done
+# stride-1 evaluation of the LSTM and U-Net S in the ../gaussian_baseline harness (eval_stride1.py)
+mkdir -p $OUT/stride1
+cp runs/model_comparison_s1/summary.json runs/model_comparison_s1/tune_*.json $OUT/stride1/
 cp bags/predictor_test_20261205/bench_all.csv bags/predictor_test_20261205/bench_cores.csv $OUT/bench_pi/
 echo "copied to $OUT"

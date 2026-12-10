@@ -1,0 +1,52 @@
+% Deterministic U-Net L vs flow U-Net S + eq. 8 (M = 8) over a section of the floor test run.
+% Section: floor s5, 315.9-318.2 s (default of fig_det_vs_flow_section.py: the 2 s with the largest gain, plus 0.3 s before).
+% Data: fig_det_vs_flow_section.csv and fig_det_vs_flow_section_cmd.csv (written by fig_det_vs_flow_section.py).
+% Preamble: \usepackage{pgfplots} \usepgfplotslibrary{groupplots} \pgfplotsset{compat=1.18}
+\definecolor{cdet}{HTML}{00B894}
+\definecolor{cflow}{HTML}{257DE0}
+\definecolor{ctruth}{HTML}{1F1F1F}
+\definecolor{ccmd}{HTML}{8A8A8A}
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[
+  group style={group size=1 by 2, vertical sep=4pt, xticklabels at=edge bottom},
+  width=\columnwidth,
+  enlarge x limits=false,
+  axis lines=left,
+  tick align=outside,
+  tick label style={font=\footnotesize},
+  label style={font=\footnotesize},
+  every axis y label/.append style={at={(axis description cs:-0.13,0.5)}, anchor=south},
+  table/col sep=comma,
+  line join=round,
+]
+\nextgroupplot[
+  height=4.4cm,
+  ylabel={Yaw rate (rad/s)},
+  legend columns=2,
+  legend cell align=left,
+  legend style={font=\footnotesize, draw=none, fill=none, at={(0.5,1.02)}, anchor=south,
+                /tikz/every even column/.append style={column sep=6pt}},
+]
+\addplot[ccmd, line width=0.6pt, const plot] table[x=t, y=cmd] {fig_det_vs_flow_section_cmd.csv};
+\addlegendentry{Command}
+\addplot[cdet, line width=0.8pt] table[x=t, y=det] {fig_det_vs_flow_section.csv};
+\addlegendentry{U-Net L, deterministic}
+\addplot[ctruth, line width=0.8pt] table[x=t, y=gyro] {fig_det_vs_flow_section.csv};
+\addlegendentry{IMU gyro}
+\addplot[cflow, line width=0.8pt] table[x=t, y=flow] {fig_det_vs_flow_section.csv};
+\addlegendentry{Flow U-Net S + eq.~8, $M=8$}
+\nextgroupplot[
+  height=2.5cm,
+  ymin=0,
+  ylabel={$|$Error$|$ (rad/s)},
+  xlabel={Time (s)},
+]
+\addplot[cdet, line width=0.6pt] table[x=t, y=err_det] {fig_det_vs_flow_section.csv};
+\addplot[cflow, line width=0.6pt] table[x=t, y=err_flow] {fig_det_vs_flow_section.csv};
+\end{groupplot}
+\end{tikzpicture}
+\caption{Yaw rate at $t + T_a$ ($T_a = 50$\,ms) as used by the controller, on the section of the floor test run where flow + eq.~8 gains most over the deterministic U-Net (RMSE 95 vs.\ 173\,mrad/s; whole run 46.4 vs.\ 51.1\,mrad/s). The deterministic prediction is held over the predictor period; eq.~8 reweights the flow candidates with each new gyro sample.}
+\label{fig:det_vs_flow_section}
+\end{figure}
