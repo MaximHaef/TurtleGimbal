@@ -13,7 +13,7 @@ Each cell: no weighting (plain mean of the M candidates) / eq. 8 weighted mean (
 | U-Net M, flow | 8 | 30.7 | 31.1 | 49.8 / **49.3** | 50.1 / **49.4** | 71.9 / **71.6** | 105.8 / **105.3** |
 | U-Net M, flow | 16 | 54.5 | 54.7 | 48.7 / **47.9** | 49.1 / **48.3** | 70.8 / **71.3** | 104.9 / **104.4** |
 | U-Net M, flow | 32 | 101.7 | 102.0 | 48.6 / **47.2** | 49.0 / **47.9** | 70.3 / **69.4** | 104.8 / **103.8** |
-| LSTM (Lu et al.), MSE | 1 | – | – | 50.7 | 56.4 | 77.0 | 108.6 |
+| LSTM (Lu et al.), MSE | 1 | 1.4 | 1.6 | 50.7 | 56.4 | 77.0 | 108.6 |
 | Physical model only | – | – | – | 111.1 | 118.7 | 140.8 | 162.6 |
 
 ### Table 2: ablation of the eq. 8 weighting (U-Net M, T_a = 50 ms)
