@@ -24,6 +24,7 @@ MODELS = [
     ('det', 'U-Net L, MSE', '2.4 M', 'deterministic', 'unet_mse_all', 'unet_mse'),
     ('unet_s', 'U-Net S, flow', '0.13 M', 'flow', 'unet_s_all', 'unet_s'),
     ('unet_m', 'U-Net M, flow', '0.42 M', 'flow', 'unet_m_all', 'unet_m'),
+    ('lstm', 'LSTM (Lu et al.), MSE', '0.09 M', 'deterministic', 'lstm_all', 'lstm'),   # not timed on the Pi yet
 ]
 SAMPLES = [8, 16, 32]
 ABLATION_M = [8, 32]                    # U-Net M, eq. 8 with p0 = p1 = 0 exists for these
@@ -62,9 +63,11 @@ def read_bench(path):
 
 
 def pi_time(model, M):
-    """Median and p95 on the Pi, 2 threads. Step 2 (pinned to cores 1-3) where it has the M, else step 1."""
-    for name in ('bench_cores.csv', 'bench_all.csv'):
-        r = read_bench(RAW / 'bench_pi' / name).get((model, PI_THREADS, M))
+    """Median and p95 on the Pi, 2 threads. Step 2 (pinned to cores 1-3) where it has the M, else step 1;
+    bench_lstm.csv (pinned as step 2, written by hand, see the models README) if it exists."""
+    for name in ('bench_cores.csv', 'bench_all.csv', 'bench_lstm.csv'):
+        path = RAW / 'bench_pi' / name
+        r = read_bench(path).get((model, PI_THREADS, M)) if path.exists() else None
         if r:
             return float(r['median_ms']), float(r['p95_ms']), name
     return None, None, None
@@ -131,6 +134,10 @@ def physical(rows):
     return {s: {c: det[f'{s}_physical_{c}'] for c in CONFIGS} for s in TEST_RUNS.values()}
 
 
+def fmt_ms(x):
+    return '–' if x is None else f'{x:.1f}'
+
+
 def fmt(x):
     """rad/s -> mrad/s, one decimal (the differences between flow settings are a few mrad/s)."""
     return '–' if x is None else f'{1e3 * x:.1f}'
@@ -157,7 +164,8 @@ def write_md(rows, abl):
     for r in rows:
         cells = [fmt(r[f'{s}_rmse_{c}']) if r['kind'] == 'deterministic'
                  else f"{fmt(r[f'{s}_mean_{c}'])} / **{fmt(r[f'{s}_rmse_{c}'])}**" for s, c in groups]
-        L.append(f"| {r['label']} | {r['M']} | {r['pi_median_ms']:.1f} | {r['pi_p95_ms']:.1f} | " + ' | '.join(cells) + ' |')
+        L.append(f"| {r['label']} | {r['M']} | {fmt_ms(r['pi_median_ms'])} | {fmt_ms(r['pi_p95_ms'])} | "
+                 + ' | '.join(cells) + ' |')
     L.append('| Physical model only | – | – | – | ' + ' | '.join(fmt(phys[s][c]) for s, c in groups) + ' |')
 
     L += ['', '### Table 2: ablation of the eq. 8 weighting (U-Net M, T_a = 50 ms)', '',
@@ -199,7 +207,8 @@ def write_tex(rows, abl):
             cells = [rf"\multicolumn{{2}}{{c}}{{{fmt(r[f'{s}_rmse_{c}'])}}}" for s, c in groups]
         else:
             cells = [f"{fmt(r[f'{s}_mean_{c}'])} & {fmt(r[f'{s}_rmse_{c}'])}" for s, c in groups]
-        L.append(f"{r['label']} & {r['M']} & {r['pi_median_ms']:.1f} & {r['pi_p95_ms']:.1f} & " + ' & '.join(cells) + r' \\')
+        pi = ' & '.join('--' if x is None else f'{x:.1f}' for x in (r['pi_median_ms'], r['pi_p95_ms']))
+        L.append(f"{r['label']} & {r['M']} & {pi} & " + ' & '.join(cells) + r' \\')
     L += [r'\midrule', 'Physical model & -- & -- & -- & ' +
           ' & '.join(rf"\multicolumn{{2}}{{c}}{{{fmt(phys[s][c])}}}" for s, c in groups) + r' \\',
           r'\bottomrule', r'\end{tabular}', '',
@@ -227,7 +236,7 @@ def plot(rows):
 
     ink, ink2, grid = '#1f1f1f', '#6b6b6b', '#e4e4e4'
     style = {  # fixed categorical order of the dataviz reference palette; marker shape as second cue
-        'det': ('#00b894', 'D'), 'unet_s': ('#f47230', 's'), 'unet_m': ('#257de0', 'o')}
+        'det': ('#00b894', 'D'), 'unet_s': ('#f47230', 's'), 'unet_m': ('#257de0', 'o'), 'lstm': ('#a463d6', 'v')}
     plt.rcParams.update({'font.size': 8, 'axes.edgecolor': ink2, 'axes.labelcolor': ink, 'xtick.color': ink2,
                          'ytick.color': ink2, 'axes.spines.top': False, 'axes.spines.right': False})
     fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.7), sharex=True)
@@ -237,10 +246,12 @@ def plot(rows):
         ax.grid(axis='y', color=grid, lw=0.6)
         curves = {}
         for key, *_ in MODELS:
-            pts = [r for r in rows if r['model'] == key]
+            pts = [r for r in rows if r['model'] == key and r['pi_median_ms'] is not None]   # no Pi time: not plotted
             curves[key] = (pts, [r['pi_median_ms'] for r in pts], [1e3 * r[f'{s}_rmse_{PRIMARY}'] for r in pts])
         for key, label, *_ in MODELS:
             pts, x, y = curves[key]
+            if not pts:
+                continue
             color, marker = style[key]
             ax.plot(x, y, color=color, lw=2, marker=marker, ms=7, mfc=color, mew=2,
                     label=label, zorder=3, clip_on=False)

@@ -19,6 +19,7 @@ Folders are installed by `colcon build` (`setup.py`), so rebuild `gimbal_predict
 | `unet` | U-Net, 2.4 M | flow matching, N = 10 | 0.036 / 0.046 (M = 8, N = 4) | 89 ms (M = 8) | Too slow for the Pi 4 (estimate 0.4–0.9 s); reference |
 | `dit` | DiT, 1.4 M | flow matching, N = 10 | | 59 ms (M = 8) | Too slow for the Pi 4; reference |
 | `dit_mse` | DiT, 1.4 M | deterministic (MSE) | | 1.4 ms | One candidate (M = 1) |
+| `lstm` | LSTM (Lu et al.), 0.09 M | deterministic (MSE) | see below | 0.3 ms | One candidate (M = 1). `runs/lstm_all`, floor + chopsticks; not timed on the Pi yet |
 
 Yaw RMSE in rad/s: offline replay of eq. 8 weighting (`tools/flow_predictor/replay_weighting.py`) on the validation run s4, M = 8, N = 4, for predictor period 50 ms / T_a 20 ms and 100 ms / 50 ms. Physical model alone: 0.086 / 0.106. Each folder has the evaluation and replay reports it was exported with.
 
@@ -93,5 +94,14 @@ Full lab test (install, benchmark, live run with the robot, bags): [../TESTING.m
    The median must not creep up, and `throttled=0x0` must stay (temperature below ~80 °C, T8).
 5. Later, repeat step 4 while gimbal_control and vision run, for the real load.
 6. Keep the CSV files and the printed CPU state; the measured values go into ARCHITECTURE.md §5.3 (M, N) and §5.2 (T3).
+
+**`lstm` (not yet timed on the Pi).** Checklist for the gimbal Pi, after pulling a branch that has `models/lstm`:
+
+1. `colcon build --packages-select gimbal_predictor` and `source install/setup.bash`; `ros2 run gimbal_predictor bench_models --help` lists `lstm` among the models.
+2. No other gimbal nodes running, cooling as in operation:
+   `taskset -c 1-3 ros2 run gimbal_predictor bench_models lstm unet_mse --threads 1 2 --reps 100 --csv ~/bench_lstm.csv`
+   (`unet_mse` again as the reference against the 2026-12-05 numbers, 9.8 ms at 1 thread).
+3. Expected: well under 5 ms (laptop 0.3 ms vs 2.1 ms for `unet_mse`). Note median, p95 and the printed CPU state.
+4. Copy `~/bench_lstm.csv` to `paper_experiments/model_comparison/raw/bench_pi/bench_lstm.csv` (as is) and run `python3 paper_experiments/model_comparison/collect.py`; it fills the Pi columns of the LSTM row and adds it to the figure.
 
 Laptop reference (i7-7600U, 1 thread): `unet` 18 / 89 / 332 ms at M = 1 / 8 / 32 (N = 10), `unet_mse` 2.6 ms, `dit_mse` 1.4 ms; more sizes in `tools/flow_predictor/README.md`. The Pi 4 is expected 5–10× slower. Set `inference_threads` so the control loop's core stays free.

@@ -8,6 +8,7 @@ Networks, dataset and training for the learned part of the disturbance predictor
 | `unet.py` | `UNet1D`: 1D temporal U-Net over the F steps, FiLM conditioning |
 | `dit.py` | `DiT`: transformer with one token per prediction step, adaLN-Zero conditioning |
 | `regression.py` | `Regression`: deterministic baseline, same backbone trained with MSE (`train.py --objective mse`) |
+| `lstm.py` | `LSTMNet`: LSTM of Lu et al. (arXiv 2610.34849, Sec. 3.2) as a deterministic baseline (`train.py --model lstm`); see below |
 | `layers.py` | `VelocityNet` interface, `pack_context`, time and context embeddings |
 | `imu_mounting.py` | Estimates the IMU A mounting rotation ᴮR_A from the runs; `--up gyro` on rough ground; `--group` for data where IMU A moved |
 | `dataset.py` | `load_run`, `make_windows`, `ResidualDataset`: contexts and residual targets from bag exports; split by run |
@@ -20,6 +21,7 @@ Networks, dataset and training for the learned part of the disturbance predictor
 | `test_gaussian_head.py` | Gaussian baseline: save/load, NLL, conditioning (no observation = prior, dense formula) |
 | `test_flow_matching.py` | Shapes, gradients, determinism, and a toy bimodal learning test |
 | `test_regression.py` | Deterministic baseline: equal samples, same parameter count, learns a function |
+| `test_lstm.py` | LSTM: features of each step, spectral norm and output bound, eq. (20) projection, gain, learns a function |
 | `test_export.py` | Export matches PyTorch (U-Net, DiT, flow, MSE); the node's context (`gimbal_predictor/context.py`) equals `make_windows`; rejected windows |
 | `test_dataset.py` | No look-ahead, targets, dropped windows, mounting, split, training step, metrics (synthetic runs) |
 
@@ -98,6 +100,29 @@ R_hat = fm.sample(contexts, num_samples=M, num_steps=N)
 - **Sampling** (`sample`): eq. (7) with Δτ = 1/N. The context is encoded once and shared by all M samples and N steps. `enable_grad=True` keeps the graph through the whole integration, so a loss on the generated trajectories can also be back-propagated. `return_path=True` returns every Z^{τ_n}.
 - **Normalization:** C_k mixes m/s and rad/s, so contexts are normalized per feature and residuals per channel inside the module. Inputs and outputs are in physical units.
 - **Export:** `fm.sampler(N)` is a module with `forward(context, noise)`, where noise is (B, M, F, 3). N is fixed and unrolled. `export_onnx.py` exports it with the TorchScript exporter (`dynamo=False`, opset 17): B and M stay dynamic, one file. The dynamo exporter gave wrong DiT outputs, and `nn.MultiheadAttention`'s fused fast path has to be off for the TorchScript exporter. Away from the training contexts (e.g. `randn` in physical units) the DiT flow amplifies float rounding (10⁻³ rad/s), so the check uses contexts drawn from the training statistics.
+
+## LSTM baseline (Lu et al.)
+
+`lstm.py` applies the aperiodic-disturbance LSTM of Lu et al., "Physics-Informed and Data-Driven Composite Disturbance Separation and Predictive Control for Airborne Electro-Optical Gimbals" (arXiv 2610.34849, eqs. 19, 20, S9), to the residual of this predictor. It is deterministic, so it is trained with the MSE objective (`Regression`) and exported like the MSE U-Net (`context -> residual (B, 1, F, 3)`); the predictor node needs no change.
+
+| Paper | Here |
+|---|---|
+| φ_k = joint angles and rates, previous torque, sin/cos of the angles | φ_j = IMU A gyro ω_j in B, command u held at sample j, odometry v at t_k (repeated) |
+| ψ_k = [φ_k, …, φ_{k−3}] (eq. 19) | same, `frames` = 4, over the H IMU samples of the context |
+| LSTM with a persistent state over the whole trajectory | from a zero state over the H samples of one context (stateless node) |
+| Output W_out/‖W_out‖₂ h + b (2 values) | g·W_out/‖W_out‖₂ h + b, the F × 3 residual from the last hidden state |
+| Projection of magnitude and rate (eq. 20) between control steps | between neighbouring horizon steps, bounds = (1 + `bound_margin`) × training maximum, eval mode only |
+| Lead correction = linear extrapolation + learned residual (eq. 25) | physical rollout + learned residual |
+
+The command held at each IMU sample is found by assuming that both histories end at t_k and span the same time (H = 30 at 100 Hz, L = 15 at 50 Hz), which is right to one IMU sample. The **output gain g** is the one change to the architecture: with g = 1 (the paper), ‖R − b‖₂ < √hidden. That caps the 60-value trajectory, not just 2 values: with hidden 128, 10 % of the training windows (floor + chopsticks) have a normalized residual norm above √128, mostly transients after command steps. `out_gain: "auto"` (default) sets g = max(1, max ‖R‖ / √hidden) from the training residuals; `out_gain: 1.0` is the paper. Other `--net-args`: `hidden` (128; the paper gives none), `layers` (1), `frames` (4), `bound_margin` (0.25, `null` = no projection).
+
+```bash
+python3 tools/flow_predictor/train.py --data data/no_paper bags --mounting tools/flow_predictor/imu_a_mountings.yaml \
+  --deploy-run chopsticks_random_s4 --model lstm --epochs 120 --patience 15 <splits as above> --out runs/lstm_all
+python3 tools/flow_predictor/export_onnx.py runs/lstm_all/best.pt --name lstm
+```
+
+The ONNX graph uses the ONNX `LSTM` operator; the norm ‖W_out‖₂ of the trained weight becomes a constant in it (ONNX has no SVD).
 
 ## Choices left open
 

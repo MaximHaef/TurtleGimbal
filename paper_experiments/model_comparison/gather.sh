@@ -29,6 +29,9 @@ for r in gimbal_floor_s5 chopsticks_random_s5; do
   # large MSE U-Net (unet_mse architecture, all data; runs/train_unet_mse_all.sh): only its det and physical rows are used
   rep unet_mse_all/replay_$r unet_mse_all_$r
   cp runs/unet_mse_all/eval_$r.txt $OUT/eval/unet_mse_all_$r.txt
+  # LSTM of Lu et al. (tools/flow_predictor/lstm.py, gain auto; runs/train_lstm_all.sh, runs/replay_lstm_all.sh): det row only
+  rep lstm_all/replay_$r lstm_all_$r
+  cp runs/lstm_all/eval_$r.txt $OUT/eval/lstm_all_$r.txt
 done
 cp bags/predictor_test_20261205/bench_all.csv bags/predictor_test_20261205/bench_cores.csv $OUT/bench_pi/
 echo "copied to $OUT"
