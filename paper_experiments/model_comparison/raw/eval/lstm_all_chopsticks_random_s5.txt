@@ -1,0 +1,68 @@
+chopsticks_random_s5_20261205_2009: 11452 windows, dropped: 390 outside the sequence, 25 IMU gap
+lstm (mse) epoch 33, runs chopsticks_random_s5_20261205_2009, M 8, N 4
+
+all, 1146 windows
+                               wx       wy       wz   (rad/s)
+RMSE      10 ms network       0.0178   0.0371   0.0423
+RMSE      10 ms physical      0.0271   0.0775   0.0568
+RMSE      10 ms persistence   0.0215   0.0463   0.0584
+RMSE      50 ms network       0.0185   0.0421   0.0733
+RMSE      50 ms physical      0.0281   0.0672   0.1522
+RMSE      50 ms persistence   0.0309   0.0988   0.1788
+RMSE     100 ms network       0.0222   0.0520   0.0814
+RMSE     100 ms physical      0.0242   0.0711   0.1422
+RMSE     100 ms persistence   0.0398   0.1157   0.1986
+RMSE     150 ms network       0.0213   0.0495   0.1900
+RMSE     150 ms physical      0.0233   0.0622   0.2340
+RMSE     150 ms persistence   0.0387   0.1091   0.2676
+RMSE     200 ms network       0.0230   0.0688   0.1966
+RMSE     200 ms physical      0.0254   0.0759   0.2421
+RMSE     200 ms persistence   0.0352   0.1180   0.2677
+CRPS, horizon mean         0.0105   0.0262   0.0544
+coverage of 50 %             0.00     0.00     0.00
+coverage of 90 %             0.00     0.00     0.00
+
+command constant in the horizon, 991 windows
+                               wx       wy       wz   (rad/s)
+RMSE      10 ms network       0.0180   0.0381   0.0441
+RMSE      10 ms physical      0.0259   0.0808   0.0600
+RMSE      10 ms persistence   0.0222   0.0489   0.0618
+RMSE      50 ms network       0.0191   0.0441   0.0751
+RMSE      50 ms physical      0.0288   0.0706   0.1604
+RMSE      50 ms persistence   0.0313   0.1055   0.1899
+RMSE     100 ms network       0.0232   0.0483   0.0815
+RMSE     100 ms physical      0.0249   0.0710   0.1433
+RMSE     100 ms persistence   0.0386   0.1191   0.2085
+RMSE     150 ms network       0.0217   0.0474   0.0752
+RMSE     150 ms physical      0.0237   0.0614   0.1316
+RMSE     150 ms persistence   0.0379   0.1127   0.2074
+RMSE     200 ms network       0.0229   0.0469   0.0766
+RMSE     200 ms physical      0.0260   0.0581   0.1221
+RMSE     200 ms persistence   0.0350   0.1126   0.1984
+CRPS, horizon mean         0.0105   0.0246   0.0452
+coverage of 50 %             0.00     0.00     0.00
+coverage of 90 %             0.00     0.00     0.00
+
+command changes in the horizon, 155 windows
+                               wx       wy       wz   (rad/s)
+RMSE      10 ms network       0.0166   0.0305   0.0276
+RMSE      10 ms physical      0.0336   0.0522   0.0292
+RMSE      10 ms persistence   0.0167   0.0230   0.0286
+RMSE      50 ms network       0.0144   0.0255   0.0609
+RMSE      50 ms physical      0.0234   0.0392   0.0834
+RMSE      50 ms persistence   0.0282   0.0327   0.0771
+RMSE     100 ms network       0.0146   0.0713   0.0808
+RMSE     100 ms physical      0.0192   0.0718   0.1349
+RMSE     100 ms persistence   0.0468   0.0915   0.1166
+RMSE     150 ms network       0.0181   0.0616   0.4803
+RMSE     150 ms physical      0.0203   0.0669   0.5424
+RMSE     150 ms persistence   0.0436   0.0824   0.5043
+RMSE     200 ms network       0.0233   0.1448   0.4983
+RMSE     200 ms physical      0.0213   0.1448   0.5814
+RMSE     200 ms persistence   0.0365   0.1479   0.5272
+CRPS, horizon mean         0.0101   0.0363   0.1130
+coverage of 50 %             0.00     0.00     0.00
+coverage of 90 %             0.00     0.00     0.00
+
+ideal coverage with M = 8: 50 % -> 0.39, 90 % -> 0.70
+runs/lstm_all/metrics_chopsticks_random_s5_20261205_2009.json

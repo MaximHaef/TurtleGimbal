@@ -1,0 +1,94 @@
+gimbal_floor_s5_20261201_1608: 2174 origins, gyro noise at rest [0.00104, 0.0007, 0.0007] rad/s
+
+unet flow vs unet deterministic, split val, M 16, N 4, p0 0.01, p1 0 (rad/s)^2, RMSE in rad/s
+
+all: RMSE at t + T_a, averaged over the controller ticks of one predictor period
+ period   T_a method             wz       wx       wy   mean ESS
+   50ms  20ms physical       0.0904   0.0125   0.0506   
+   50ms  20ms persistence    0.0673   0.0151   0.0452   
+   50ms  20ms det            0.0490   0.0102   0.0294   
+   50ms  20ms flow mean      0.0434   0.0092   0.0278   
+   50ms  20ms flow eq.8      0.0408   0.0091   0.0275       15.5
+   50ms  20ms det fresh      0.0472   0.0101   0.0295   
+
+   50ms  50ms physical       0.1111   0.0127   0.0497   
+   50ms  50ms persistence    0.1378   0.0192   0.0621   
+   50ms  50ms det            0.0555   0.0106   0.0312   
+   50ms  50ms flow mean      0.0489   0.0097   0.0283   
+   50ms  50ms flow eq.8      0.0485   0.0097   0.0282       15.5
+   50ms  50ms det fresh      0.0540   0.0105   0.0310   
+
+   50ms 100ms physical       0.1258   0.0126   0.0430   
+   50ms 100ms persistence    0.1706   0.0193   0.0703   
+   50ms 100ms det            0.0591   0.0106   0.0329   
+   50ms 100ms flow mean      0.0522   0.0099   0.0306   
+   50ms 100ms flow eq.8      0.0522   0.0100   0.0305       15.5
+   50ms 100ms det fresh      0.0567   0.0105   0.0327   
+
+  100ms  20ms physical       0.1076   0.0127   0.0486   
+  100ms  20ms persistence    0.0748   0.0150   0.0433   
+  100ms  20ms det            0.0532   0.0104   0.0303   
+  100ms  20ms flow mean      0.0467   0.0095   0.0278   
+  100ms  20ms flow eq.8      0.0431   0.0095   0.0274       14.6
+  100ms  20ms det fresh      0.0500   0.0103   0.0291   
+
+  100ms  50ms physical       0.1187   0.0127   0.0465   
+  100ms  50ms persistence    0.1378   0.0192   0.0608   
+  100ms  50ms det            0.0573   0.0106   0.0320   
+  100ms  50ms flow mean      0.0506   0.0098   0.0294   
+  100ms  50ms flow eq.8      0.0498   0.0098   0.0296       14.6
+  100ms  50ms det fresh      0.0531   0.0105   0.0289   
+
+  100ms 100ms physical       0.1346   0.0129   0.0519   
+  100ms 100ms persistence    0.1553   0.0195   0.0761   
+  100ms 100ms det            0.0862   0.0109   0.0405   
+  100ms 100ms flow mean      0.0837   0.0104   0.0394   
+  100ms 100ms flow eq.8      0.0837   0.0104   0.0395       14.6
+  100ms 100ms det fresh      0.0658   0.0106   0.0393   
+
+
+command changes in the horizon: RMSE at t + T_a, averaged over the controller ticks of one predictor period
+ period   T_a method             wz       wx       wy   mean ESS
+   50ms  20ms physical       0.0469   0.0098   0.0212   
+   50ms  20ms persistence    0.0307   0.0116   0.0222   
+   50ms  20ms det            0.0305   0.0080   0.0179   
+   50ms  20ms flow mean      0.0294   0.0078   0.0168   
+   50ms  20ms flow eq.8      0.0287   0.0078   0.0167       15.8
+   50ms  20ms det fresh      0.0300   0.0079   0.0176   
+
+   50ms  50ms physical       0.0572   0.0102   0.0194   
+   50ms  50ms persistence    0.0485   0.0148   0.0282   
+   50ms  50ms det            0.0320   0.0084   0.0173   
+   50ms  50ms flow mean      0.0307   0.0081   0.0166   
+   50ms  50ms flow eq.8      0.0305   0.0080   0.0166       15.8
+   50ms  50ms det fresh      0.0325   0.0083   0.0174   
+
+   50ms 100ms physical       0.0978   0.0101   0.0519   
+   50ms 100ms persistence    0.0766   0.0157   0.0560   
+   50ms 100ms det            0.0658   0.0091   0.0497   
+   50ms 100ms flow mean      0.0663   0.0091   0.0506   
+   50ms 100ms flow eq.8      0.0667   0.0090   0.0506       15.8
+   50ms 100ms det fresh      0.0662   0.0090   0.0498   
+
+  100ms  20ms physical       0.0558   0.0096   0.0206   
+  100ms  20ms persistence    0.0302   0.0115   0.0216   
+  100ms  20ms det            0.0314   0.0080   0.0178   
+  100ms  20ms flow mean      0.0301   0.0078   0.0170   
+  100ms  20ms flow eq.8      0.0293   0.0077   0.0168       15.3
+  100ms  20ms det fresh      0.0318   0.0078   0.0187   
+
+  100ms  50ms physical       0.0801   0.0101   0.0392   
+  100ms  50ms persistence    0.0626   0.0148   0.0434   
+  100ms  50ms det            0.0518   0.0088   0.0372   
+  100ms  50ms flow mean      0.0517   0.0086   0.0377   
+  100ms  50ms flow eq.8      0.0518   0.0086   0.0377       15.3
+  100ms  50ms det fresh      0.0407   0.0086   0.0217   
+
+  100ms 100ms physical       0.2339   0.0131   0.0860   
+  100ms 100ms persistence    0.2088   0.0181   0.0867   
+  100ms 100ms det            0.1996   0.0124   0.0838   
+  100ms 100ms flow mean      0.2056   0.0123   0.0845   
+  100ms 100ms flow eq.8      0.2057   0.0124   0.0844       15.3
+  100ms 100ms det fresh      0.1315   0.0113   0.0829   
+
+runs/unet_s_all/m16/gimbal_floor_s5_val.json

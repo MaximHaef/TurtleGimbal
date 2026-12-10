@@ -1,0 +1,18 @@
+gimbal_floor_s4 lag0_n2000: open-loop objective 1.640e-02
+gimbal_floor_s4 lag0_n2000: yaw RMSE at step a without gyro conditioning 106.1 mrad/s; best (p0, p1) (0.03, 0.0), objective 4.422e+02 (391 s)
+gimbal_floor_s4 lag40_80_n2000: open-loop objective 1.686e-02
+gimbal_floor_s4 lag40_80_n2000: yaw RMSE at step a without gyro conditioning 102.8 mrad/s; best (p0, p1) (0.01, 0.0), objective 1.080e-01 (789 s)
+gimbal_floor_s4 lag40_80_160_n2000: open-loop objective 1.593e-02
+gimbal_floor_s4 lag40_80_160_n2000: yaw RMSE at step a without gyro conditioning 99.7 mrad/s; best (p0, p1) (0.03, 0.001), objective 6.751e-02 (1176 s)
+gimbal_floor_s4 lag40_80_n4000: open-loop objective 1.681e-02
+gimbal_floor_s4 lag40_80_n4000: yaw RMSE at step a without gyro conditioning 106.4 mrad/s; best (p0, p1) (0.03, 0.001), objective 3.157e+00 (2438 s)
+gimbal_floor_s4 {'objective': 0.015932262998861208, 'variant': 'lag40_80_160_n2000', 'p0': 'open', 'p1': 0.0} /home/maxim/Documents/gimbal_project/TurtleGimbal/runs/gp_baseline/all/hewing_tune_gimbal_floor_s4.json
+chopsticks_random_s4 lag0_n2000: open-loop objective 3.100e-02
+chopsticks_random_s4 lag0_n2000: yaw RMSE at step a without gyro conditioning 139.7 mrad/s; best (p0, p1) (0.001, 0.0), objective 5.311e+02 (240 s)
+chopsticks_random_s4 lag40_80_n2000: open-loop objective 3.238e-02
+chopsticks_random_s4 lag40_80_n2000: yaw RMSE at step a without gyro conditioning 139.4 mrad/s; best (p0, p1) (0.03, 0.001), objective 1.347e-01 (452 s)
+chopsticks_random_s4 lag40_80_160_n2000: open-loop objective 3.341e-02
+chopsticks_random_s4 lag40_80_160_n2000: yaw RMSE at step a without gyro conditioning 141.0 mrad/s; best (p0, p1) (0.03, 0.001), objective 1.683e-01 (658 s)
+chopsticks_random_s4 lag40_80_n4000: open-loop objective 3.252e-02
+chopsticks_random_s4 lag40_80_n4000: yaw RMSE at step a without gyro conditioning 145.0 mrad/s; best (p0, p1) (0.03, 0.001), objective 2.546e+01 (1211 s)
+chopsticks_random_s4 {'objective': 0.030999411705577375, 'variant': 'lag0_n2000', 'p0': 'open', 'p1': 0.0} /home/maxim/Documents/gimbal_project/TurtleGimbal/runs/gp_baseline/all/hewing_tune_chopsticks_random_s4.json

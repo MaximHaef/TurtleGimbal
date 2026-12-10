@@ -1,0 +1,106 @@
+chopsticks_random_s5_20261205_2009: 1146 origins, gyro noise at rest [0.00114, 0.00068, 0.00097] rad/s
+
+unet flow vs unet deterministic, split val, M 8, N 4, p0 0.01, p1 0.0001 (rad/s)^2, RMSE in rad/s
+
+all: RMSE at t + T_a, averaged over the controller ticks of one predictor period
+ period   T_a method             wz       wx       wy   mean ESS
+   50ms  20ms physical       0.1337   0.0273   0.0723   
+   50ms  20ms persistence    0.0940   0.0235   0.0579   
+   50ms  20ms det            0.0707   0.0179   0.0413   
+   50ms  20ms flow mean      0.0645   0.0172   0.0411   
+   50ms  20ms flow eq.8      0.0612   0.0177   0.0410        7.5
+   50ms  20ms anchored       0.0568   0.0213   0.0420   
+   50ms  20ms det fresh      0.0672   0.0171   0.0396   
+
+   50ms  50ms physical       0.1408   0.0267   0.0722   
+   50ms  50ms persistence    0.1568   0.0310   0.0982   
+   50ms  50ms det            0.0762   0.0200   0.0419   
+   50ms  50ms flow mean      0.0719   0.0191   0.0415   
+   50ms  50ms flow eq.8      0.0716   0.0196   0.0418        7.5
+   50ms  50ms anchored       0.0831   0.0239   0.0542   
+   50ms  50ms det fresh      0.0752   0.0197   0.0410   
+
+   50ms 100ms physical       0.1818   0.0243   0.0713   
+   50ms 100ms persistence    0.2121   0.0407   0.1136   
+   50ms 100ms det            0.1306   0.0216   0.0540   
+   50ms 100ms flow mean      0.1312   0.0214   0.0530   
+   50ms 100ms flow eq.8      0.1312   0.0218   0.0534        7.5
+   50ms 100ms anchored       0.1366   0.0289   0.0691   
+   50ms 100ms det fresh      0.1190   0.0217   0.0538   
+
+  100ms  20ms physical       0.1366   0.0265   0.0729   
+  100ms  20ms persistence    0.0940   0.0236   0.0562   
+  100ms  20ms det            0.0745   0.0196   0.0443   
+  100ms  20ms flow mean      0.0700   0.0190   0.0441   
+  100ms  20ms flow eq.8      0.0663   0.0196   0.0429        7.0
+  100ms  20ms anchored       0.0584   0.0231   0.0416   
+  100ms  20ms det fresh      0.0665   0.0179   0.0384   
+
+  100ms  50ms physical       0.1626   0.0256   0.0717   
+  100ms  50ms persistence    0.1717   0.0316   0.0957   
+  100ms  50ms det            0.1069   0.0208   0.0483   
+  100ms  50ms flow mean      0.1058   0.0203   0.0476   
+  100ms  50ms flow eq.8      0.1053   0.0210   0.0472        7.0
+  100ms  50ms anchored       0.1127   0.0259   0.0578   
+  100ms  50ms det fresh      0.0747   0.0200   0.0415   
+
+  100ms 100ms physical       0.2046   0.0241   0.0720   
+  100ms 100ms persistence    0.2151   0.0409   0.1112   
+  100ms 100ms det            0.1575   0.0213   0.0572   
+  100ms 100ms flow mean      0.1591   0.0212   0.0562   
+  100ms 100ms flow eq.8      0.1595   0.0216   0.0566        7.0
+  100ms 100ms anchored       0.1655   0.0297   0.0713   
+  100ms 100ms det fresh      0.1211   0.0209   0.0553   
+
+
+command changes in the horizon: RMSE at t + T_a, averaged over the controller ticks of one predictor period
+ period   T_a method             wz       wx       wy   mean ESS
+   50ms  20ms physical       0.0717   0.0217   0.0495   
+   50ms  20ms persistence    0.0453   0.0186   0.0275   
+   50ms  20ms det            0.0509   0.0133   0.0305   
+   50ms  20ms flow mean      0.0507   0.0129   0.0270   
+   50ms  20ms flow eq.8      0.0477   0.0129   0.0267        7.8
+   50ms  20ms anchored       0.0395   0.0151   0.0244   
+   50ms  20ms det fresh      0.0514   0.0132   0.0285   
+
+   50ms  50ms physical       0.0969   0.0218   0.0350   
+   50ms  50ms persistence    0.0734   0.0295   0.0514   
+   50ms  50ms det            0.0661   0.0168   0.0301   
+   50ms  50ms flow mean      0.0640   0.0172   0.0287   
+   50ms  50ms flow eq.8      0.0649   0.0188   0.0281        7.8
+   50ms  50ms anchored       0.0641   0.0192   0.0352   
+   50ms  50ms det fresh      0.0650   0.0175   0.0300   
+
+   50ms 100ms physical       0.3520   0.0236   0.0883   
+   50ms 100ms persistence    0.3192   0.0431   0.1135   
+   50ms 100ms det            0.3073   0.0205   0.0858   
+   50ms 100ms flow mean      0.3088   0.0201   0.0863   
+   50ms 100ms flow eq.8      0.3089   0.0204   0.0861        7.8
+   50ms 100ms anchored       0.3062   0.0245   0.0924   
+   50ms 100ms det fresh      0.2705   0.0206   0.0851   
+
+  100ms  20ms physical       0.1085   0.0223   0.0547   
+  100ms  20ms persistence    0.0644   0.0222   0.0415   
+  100ms  20ms det            0.0759   0.0166   0.0467   
+  100ms  20ms flow mean      0.0750   0.0165   0.0455   
+  100ms  20ms flow eq.8      0.0747   0.0174   0.0452        7.4
+  100ms  20ms anchored       0.0606   0.0219   0.0384   
+  100ms  20ms det fresh      0.0609   0.0165   0.0306   
+
+  100ms  50ms physical       0.2581   0.0227   0.0672   
+  100ms  50ms persistence    0.2219   0.0312   0.0758   
+  100ms  50ms det            0.2223   0.0188   0.0643   
+  100ms  50ms flow mean      0.2230   0.0187   0.0643   
+  100ms  50ms flow eq.8      0.2230   0.0198   0.0640        7.4
+  100ms  50ms anchored       0.2180   0.0248   0.0661   
+  100ms  50ms det fresh      0.0933   0.0190   0.0369   
+
+  100ms 100ms physical       0.4460   0.0238   0.1073   
+  100ms 100ms persistence    0.3981   0.0404   0.1224   
+  100ms 100ms det            0.3878   0.0223   0.1054   
+  100ms 100ms flow mean      0.3932   0.0217   0.1058   
+  100ms 100ms flow eq.8      0.3947   0.0219   0.1061        7.4
+  100ms 100ms anchored       0.3935   0.0287   0.1131   
+  100ms 100ms det fresh      0.2787   0.0220   0.1024   
+
+runs/unet_mse_all/replay_chopsticks_random_s5.json

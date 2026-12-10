@@ -1,0 +1,80 @@
+gimbal_floor_s1_20261130_1756: 21892 windows, dropped: 398 outside the sequence, 25 IMU gap
+gimbal_floor_s2_20261201_1634: 21797 windows, dropped: 405 outside the sequence
+gimbal_floor_s3_20261130_1825: 21830 windows, dropped: 397 outside the sequence
+chopsticks_s1_20261205_1857: 21893 windows, dropped: 379 outside the sequence, 25 IMU gap
+chopsticks_random_s1_20261205_1923: 11503 windows, dropped: 389 outside the sequence
+chopsticks_random_s2_20261205_1945: 11310 windows, dropped: 371 outside the sequence, 25 IMU gap, robot Pi clock corrected by +23050345.371 s
+chopsticks_random_s3_20261205_1957: 11781 windows, dropped: 382 outside the sequence, 75 IMU gap
+gimbal_floor_s4_20261130_1836: 21825 windows, dropped: 398 outside the sequence
+chopsticks_random_s4_20261205_2003: 11985 windows, dropped: 386 outside the sequence, 100 IMU gap
+train 122006 windows, val 33810 windows; head 270 k parameters, rank 8, features backbone
+train: constant diagonal Gaussian NLL 1.0021 per dimension
+val: constant diagonal Gaussian NLL 1.1569 per dimension
+epoch   1  train 0.7257  val 0.3141  6 s *
+epoch   2  train 0.2859  val 0.2041  9 s *
+epoch   3  train 0.2537  val 0.1531  7 s *
+epoch   4  train 0.2259  val 0.1285  6 s *
+epoch   5  train 0.2239  val 0.1080  6 s *
+epoch   6  train 0.1667  val 0.0969  6 s *
+epoch   7  train 0.1576  val 0.0887  8 s *
+epoch   8  train 0.1445  val 0.0819  7 s *
+epoch   9  train 0.1294  val 0.0752  7 s *
+epoch  10  train 0.1334  val 0.0698  7 s *
+epoch  11  train 0.1021  val 0.0668  7 s *
+epoch  12  train 0.1053  val 0.0639  7 s *
+epoch  13  train 0.0993  val 0.0602  7 s *
+epoch  14  train 0.0756  val 0.0581  6 s *
+epoch  15  train 0.0914  val 0.0557  7 s *
+epoch  16  train 0.0846  val 0.0544  7 s *
+epoch  17  train 0.0642  val 0.0527  6 s *
+epoch  18  train 0.0675  val 0.0515  6 s *
+epoch  19  train 0.0644  val 0.0510  7 s *
+epoch  20  train 0.0567  val 0.0498  8 s *
+epoch  21  train 0.0553  val 0.0486  8 s *
+epoch  22  train 0.0525  val 0.0480  6 s *
+epoch  23  train 0.0599  val 0.0471  6 s *
+epoch  24  train 0.0471  val 0.0468  6 s *
+epoch  25  train 0.0612  val 0.0465  6 s *
+epoch  26  train 0.0426  val 0.0456  6 s *
+epoch  27  train 0.0448  val 0.0449  6 s *
+epoch  28  train 0.0462  val 0.0442  6 s *
+epoch  29  train 0.0311  val 0.0432  6 s *
+epoch  30  train 0.0351  val 0.0434  6 s
+epoch  31  train 0.0317  val 0.0423  7 s *
+epoch  32  train 0.0332  val 0.0423  6 s *
+epoch  33  train 0.0351  val 0.0422  6 s *
+epoch  34  train 0.0306  val 0.0418  6 s *
+epoch  35  train 0.0209  val 0.0414  6 s *
+epoch  36  train 0.0184  val 0.0405  6 s *
+epoch  37  train 0.0173  val 0.0404  6 s *
+epoch  38  train 0.0104  val 0.0408  6 s
+epoch  39  train 0.0202  val 0.0402  6 s *
+epoch  40  train 0.0055  val 0.0401  6 s *
+epoch  41  train -0.0042  val 0.0392  6 s *
+epoch  42  train 0.0097  val 0.0399  6 s
+epoch  43  train 0.0138  val 0.0392  6 s *
+epoch  44  train 0.0034  val 0.0384  6 s *
+epoch  45  train -0.0031  val 0.0393  6 s
+epoch  46  train 0.0025  val 0.0392  6 s
+epoch  47  train -0.0041  val 0.0388  6 s
+epoch  48  train -0.0025  val 0.0386  6 s
+epoch  49  train -0.0071  val 0.0385  6 s
+epoch  50  train -0.0124  val 0.0383  6 s *
+epoch  51  train -0.0168  val 0.0390  6 s
+epoch  52  train -0.0170  val 0.0396  6 s
+epoch  53  train -0.0270  val 0.0397  6 s
+epoch  54  train -0.0273  val 0.0399  6 s
+epoch  55  train -0.0296  val 0.0410  6 s
+epoch  56  train -0.0290  val 0.0424  6 s
+epoch  57  train -0.0384  val 0.0442  6 s
+epoch  58  train -0.0395  val 0.0447  6 s
+epoch  59  train -0.0408  val 0.0464  6 s
+epoch  60  train -0.0404  val 0.0469  6 s
+epoch  61  train -0.0443  val 0.0475  6 s
+epoch  62  train -0.0464  val 0.0474  6 s
+epoch  63  train -0.0500  val 0.0497  6 s
+epoch  64  train -0.0497  val 0.0510  6 s
+epoch  65  train -0.0631  val 0.0527  6 s
+no better validation loss for 15 epochs, stopping
+best epoch 50, train: NLL -0.0824 per dimension, marginal 90 % coverage 0.943
+best epoch 50, val: NLL 0.0383 per dimension, marginal 90 % coverage 0.938
