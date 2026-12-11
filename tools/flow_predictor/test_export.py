@@ -28,7 +28,8 @@ from gimbal_predictor.residual_model import ResidualModel, find_model, list_mode
 CFG = WindowConfig(tau_v=0.094, tau_omega=0.12, horizon=8, history=6, cmd_history=4)
 SMALL = {'unet': {'base_channels': 8, 'channel_mults': (1, 2), 'blocks_per_level': 1, 'cond_dim': 32,
                   'groups': 4, 'context_hidden': 32},
-         'dit': {'hidden': 32, 'depth': 2, 'heads': 2, 'context_hidden': 32}}
+         'dit': {'hidden': 32, 'depth': 2, 'heads': 2, 'context_hidden': 32},
+         'lstm': {'hidden': 16, 'history': CFG.history, 'cmd_history': CFG.cmd_history}}
 
 
 # ---------------------------------------------------------------- context
@@ -126,7 +127,10 @@ def small_model(kind, objective):
         for p in model.parameters():        # the output layers start at zero
             p.add_(0.1 * torch.randn_like(p))
     ctx = torch.randn(256, CFG.context_dim) * torch.linspace(0.1, 2.0, CFG.context_dim)
-    model.set_normalization(ctx, 0.3 * torch.randn(256, CFG.horizon, 3))
+    res = 0.3 * torch.randn(256, CFG.horizon, 3)
+    model.set_normalization(ctx, res)
+    if hasattr(model.net, 'set_output_bounds'):
+        model.net.set_output_bounds(0.5 * model._norm_res(res))    # tight, so the projection is active
     return model.eval()
 
 
@@ -143,8 +147,8 @@ def checkpoint(tmp_path):
     return make
 
 
-@pytest.mark.parametrize('kind', ['unet', 'dit'])
-@pytest.mark.parametrize('objective', ['flow', 'mse'])
+@pytest.mark.parametrize('kind, objective', [('unet', 'flow'), ('unet', 'mse'), ('dit', 'flow'), ('dit', 'mse'),
+                                             ('lstm', 'mse')])
 def test_exported_model_matches_torch(kind, objective, checkpoint, tmp_path):
     model, path = checkpoint(kind, objective)
     out_dir = tmp_path / 'models'

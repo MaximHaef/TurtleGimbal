@@ -6,7 +6,8 @@
 Writes into --out: best.pt (lowest validation loss, EMA weights, full config) and
 log.csv. The residual is that of the IMU A gyro (d_r = 3). --objective mse trains
 the deterministic baseline (regression.py); its validation loss is an MSE and not
-comparable with the flow-matching loss. Validation uses fixed noise and flow
+comparable with the flow-matching loss. --model lstm is the LSTM of Lu et al.
+(lstm.py), deterministic, so its objective is mse. Validation uses fixed noise and flow
 times, so epochs are comparable. The test runs are only recorded in the checkpoint, never read (see evaluate.py).
 """
 import argparse
@@ -24,6 +25,7 @@ from dataset import (ResidualDataset, default_config, find_runs, load_mounting, 
                      split_runs)
 from dit import DiT
 from flow_matching import FlowMatching
+from lstm import LSTMNet
 from regression import Regression
 from unet import UNet1D
 
@@ -31,8 +33,14 @@ D_R = 3                     # IMU A angular velocity
 
 
 def build_model(kind, horizon, context_dim, net_args, objective='flow'):
-    """objective 'flow': flow matching (the method); 'mse': deterministic baseline, same backbone."""
-    cls = {'unet': UNet1D, 'dit': DiT}[kind]
+    """objective 'flow': flow matching (the method); 'mse': deterministic baseline, same backbone.
+
+    'lstm' is deterministic (its output ignores the flow sample) and needs objective 'mse'
+    and net_args history and cmd_history (train.py adds them from the window config).
+    """
+    if kind == 'lstm' and objective != 'mse':
+        raise ValueError('the LSTM is deterministic: use objective mse')
+    cls = {'unet': UNet1D, 'dit': DiT, 'lstm': LSTMNet}[kind]
     head = {'flow': FlowMatching, 'mse': Regression}[objective]
     return head(cls(horizon, D_R, context_dim, **net_args))
 
@@ -119,9 +127,9 @@ def parser():
     p.add_argument('--train-runs', nargs='+', default=['s1', 's2', 's3'])
     p.add_argument('--val-runs', nargs='+', default=['s4'])
     p.add_argument('--test-runs', nargs='+', default=['s5'])
-    p.add_argument('--model', choices=['unet', 'dit'], default='unet')
-    p.add_argument('--objective', choices=['flow', 'mse'], default='flow',
-                   help='flow matching, or the deterministic MSE baseline (default %(default)s)')
+    p.add_argument('--model', choices=['unet', 'dit', 'lstm'], default='unet')
+    p.add_argument('--objective', choices=['flow', 'mse'],
+                   help='flow matching, or the deterministic MSE baseline (default: mse for lstm, else flow)')
     p.add_argument('--dt', type=float, default=0.01, help='s (default %(default)s)')
     p.add_argument('--horizon', type=int, default=20, help='F (default %(default)s)')
     p.add_argument('--history', type=int, default=30, help='H (default %(default)s)')
@@ -134,7 +142,7 @@ def parser():
     p.add_argument('--dropout', type=float, default=0.0)
     p.add_argument('--net-args', type=json.loads, default={},
                    help='JSON of network sizes, e.g. \'{"base_channels": 16, "channel_mults": [1, 2]}\' '
-                        '(UNet1D / DiT keyword arguments; default: their defaults)')
+                        '(UNet1D / DiT / LSTMNet keyword arguments; default: their defaults)')
     p.add_argument('--warmup', type=int, default=500, help='steps')
     p.add_argument('--grad-clip', type=float, default=1.0)
     p.add_argument('--ema', type=float, default=0.999)
@@ -145,6 +153,8 @@ def parser():
 
 def main(argv=None):
     args = parser().parse_args(argv)
+    if args.objective is None:
+        args.objective = 'mse' if args.model == 'lstm' else 'flow'
     torch.manual_seed(args.seed)
     device = pick_device(args.device)
     out = Path(args.out)
@@ -167,8 +177,12 @@ def main(argv=None):
     print(f'train {len(train_set)} windows, val {len(val_set)} windows, device {device}')
 
     net_args = {**args.net_args, 'dropout': args.dropout}
+    if args.model == 'lstm':        # the LSTM unpacks the flat context into a sequence
+        net_args.update(history=cfg.history, cmd_history=cfg.cmd_history)
     model = build_model(args.model, cfg.horizon, cfg.context_dim, net_args, args.objective)
     model.set_normalization(train_set.context, train_set.residual)
+    if hasattr(model.net, 'set_output_bounds'):     # LSTM: eq. (20) of Lu et al. from the training residuals
+        model.net.set_output_bounds(model._norm_res(train_set.residual))
     print(f'{args.model} ({args.objective}): {sum(p.numel() for p in model.parameters()) / 1e6:.2f} M parameters')
 
     def save(ema, epoch, val):
