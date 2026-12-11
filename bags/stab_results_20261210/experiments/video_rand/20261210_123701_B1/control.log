@@ -1,0 +1,30 @@
+[imu_node-1] [INFO] [1796877443.018586853] [imu_a]: IMU A: 99.8 Hz, 0 read errors in 5 s
+[control_node-2] [INFO] [1796877444.640041909] [gimbal_control]: prediction_assisted: 242 ticks, 26 overruns, prediction used 81 % (15.2 predictions/s), IMU stale 0 %, max compute 10.4 ms, max CAN 39.1 ms; q_ref -2.5 +1.0 +0.2 deg
+[imu_node-1] [INFO] [1796877448.013487866] [imu_a]: IMU A: 100.2 Hz, 0 read errors in 5 s
+[vision_node-3] [INFO] [1796877448.120452103] [vision]: 14.5 fps, tag in 100 % of frames, detect max 29 ms, camera reopened 0x
+[control_node-2] [INFO] [1796877449.645427575] [gimbal_control]: prediction_assisted: 246 ticks, 24 overruns, prediction used 88 % (17.6 predictions/s), IMU stale 0 %, max compute 17.6 ms, max CAN 21.6 ms; q_ref -2.5 +1.1 +0.3 deg
+[imu_node-1] [INFO] [1796877453.011749807] [imu_a]: IMU A: 99.8 Hz, 0 read errors in 5 s
+[control_node-2] [INFO] [1796877454.655746190] [gimbal_control]: prediction_assisted: 249 ticks, 13 overruns, prediction used 100 % (20.0 predictions/s), IMU stale 0 %, max compute 10.4 ms, max CAN 17.7 ms; q_ref +3.1 +0.1 +1.5 deg
+[imu_node-1] [INFO] [1796877458.012842291] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[vision_node-3] [INFO] [1796877458.187771270] [vision]: 15.1 fps, tag in 96 % of frames, detect max 21 ms, camera reopened 0x
+[control_node-2] [INFO] [1796877459.648500915] [gimbal_control]: prediction_assisted: 246 ticks, 18 overruns, prediction used 100 % (19.8 predictions/s), IMU stale 0 %, max compute 11.3 ms, max CAN 30.8 ms; q_ref -6.7 +0.8 -0.3 deg
+[imu_node-1] [INFO] [1796877463.011459004] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[control_node-2] [INFO] [1796877464.650173055] [gimbal_control]: prediction_assisted: 246 ticks, 21 overruns, prediction used 96 % (19.2 predictions/s), IMU stale 0 %, max compute 12.1 ms, max CAN 23.2 ms; q_ref -12.5 +1.0 -0.1 deg
+[imu_node-1] [INFO] [1796877468.014063998] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[vision_node-3] [INFO] [1796877468.245222952] [vision]: 15.1 fps, tag in 87 % of frames, detect max 19 ms, camera reopened 0x
+[control_node-2] [INFO] [1796877469.657893124] [gimbal_control]: prediction_assisted: 248 ticks, 20 overruns, prediction used 100 % (20.0 predictions/s), IMU stale 0 %, max compute 10.0 ms, max CAN 25.8 ms; q_ref +8.0 +0.8 -1.2 deg
+[imu_node-1] [INFO] [1796877473.014635880] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[control_node-2] [INFO] [1796877474.660252196] [gimbal_control]: prediction_assisted: 247 ticks, 25 overruns, prediction used 100 % (20.0 predictions/s), IMU stale 0 %, max compute 11.6 ms, max CAN 19.3 ms; q_ref -3.5 +0.9 -1.2 deg
+[imu_node-1] [INFO] [1796877478.016570849] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[vision_node-3] [INFO] [1796877478.302963592] [vision]: 15.1 fps, tag in 97 % of frames, detect max 23 ms, camera reopened 0x
+[control_node-2] [INFO] [1796877479.684066736] [gimbal_control]: prediction_assisted: 247 ticks, 21 overruns, prediction used 96 % (19.2 predictions/s), IMU stale 0 %, max compute 8.0 ms, max CAN 25.0 ms; q_ref -20.1 +0.9 -1.5 deg
+[imu_node-1] [INFO] [1796877483.010372944] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[control_node-2] [INFO] [1796877484.699131284] [gimbal_control]: prediction_assisted: 248 ticks, 18 overruns, prediction used 100 % (20.0 predictions/s), IMU stale 0 %, max compute 11.2 ms, max CAN 18.2 ms; q_ref -14.4 +1.0 -1.4 deg
+[imu_node-1] [INFO] [1796877488.013132417] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[vision_node-3] [INFO] [1796877488.366305538] [vision]: 15.1 fps, tag in 86 % of frames, detect max 22 ms, camera reopened 0x
+[control_node-2] [INFO] [1796877489.706555044] [gimbal_control]: prediction_assisted: 247 ticks, 18 overruns, prediction used 100 % (19.8 predictions/s), IMU stale 0 %, max compute 15.2 ms, max CAN 26.6 ms; q_ref +2.7 +0.6 +0.6 deg
+[imu_node-1] [INFO] [1796877493.010709556] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[control_node-2] [INFO] [1796877494.721274394] [gimbal_control]: prediction_assisted: 246 ticks, 18 overruns, prediction used 95 % (18.8 predictions/s), IMU stale 0 %, max compute 8.3 ms, max CAN 21.9 ms; q_ref -11.5 +0.6 +0.1 deg
+[imu_node-1] [INFO] [1796877498.013012333] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[vision_node-3] [INFO] [1796877498.426204602] [vision]: 14.9 fps, tag in 99 % of frames, detect max 24 ms, camera reopened 0x
+[control_node-2] [INFO] [1796877499.739856750] [gimbal_control]: prediction_assisted: 246 ticks, 19 overruns, prediction used 93 % (18.6 predictions/s), IMU stale 0 %, max compute 12.1 ms, max CAN 23.5 ms; q_ref -11.5 +0.7 +0.2 deg

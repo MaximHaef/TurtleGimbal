@@ -1,0 +1,80 @@
+# Parameters for the gimbal Pi. Values marked TBD are not chosen yet
+# (ARCHITECTURE.md 5.3). The nodes refuse to start until they are set.
+
+predictor:
+  ros__parameters:
+    predictor_period: 0.05   # s, 20 Hz as in TESTING.md section 4 (2026-12-05)
+    # Residual network: a folder in gimbal_predictor/models (unet_m_all, unet_m, unet_s, unet_mse, ...), a path to a
+    # model folder, or none (physical model only). Override at launch: model:=unet_s. See models/README.md.
+    model: unet_m_all
+    num_samples: 8           # M (TESTING.md section 4: unet_m 2 threads x 8 samples ~20 Hz), flow models only (replay: 8 is nearly as good as 32; limited by Pi 4 inference time, T3)
+    inference_threads: 2     # ONNX Runtime threads; keep the control loop's core free
+    seed: -1                 # noise seed, -1 = random
+    imu_topic: /gimbal/imu_a # calibrated IMU A (imu_node), as in the training data
+    mounting_file: '/home/user/TurtleGimbal/src/gimbal_bringup/config/imu_a_mounting.yaml'        # IMU A R_BA from imu_mounting.py; '' = the model's (model.yaml). Set after remounting IMU A
+    # With a model, the next values come from its model.yaml (training settings); set ones are ignored.
+    # horizon_dt: TBD        # s, spacing of the predicted samples (= control period Δt)
+    # horizon_steps: TBD     # F, number of predicted samples (T4: F·Δt ≥ predictor period + T_a + latency)
+    tau_v: 0.094             # s, measured (tools/sysid, ARCHITECTURE.md 5.3)
+    tau_omega: 0.120         # s, measured (tools/sysid, ARCHITECTURE.md 5.3)
+    state_timeout: 0.1       # s, /odom and gyro samples must be at most this much older than the command
+    command_timeout: 0.2     # s, /base_command older than this (by arrival time) is not used
+
+gimbal_control:                # src/gimbal_control/README.md "Control node"; Paper_changes.md §9-§11
+  ros__parameters:
+    control_period: 0.02     # s. tools/gimbal_can/imu_stab.py ran at 0.02 on the hardware
+    actuation_delay: [0.039, 0.046, 0.047]  # s, T_a [yaw, pitch, roll], setpoint -> joint motion (median of 14 imu_stab logs 12-04/05). Needed for
+                             # prediction_assisted. Measure: tools/gimbal_can/actuation_delay.py
+    mode: feedback_only      # feedback_only (live IMU A rate) | prediction_assisted; switch at runtime
+    dry_run: false           # true: no CAN, measured angles = setpoints
+    axes: [yaw, pitch, roll] # joints that move; the others hold
+    model: unet_m_all        # same as the predictor (launch model:= sets both): its R_BA is used ...
+    mounting_file: '/home/user/TurtleGimbal/src/gimbal_bringup/config/imu_a_mounting.yaml'        # ... unless this is set. Keep it equal to the predictor's mounting_file
+    gimbal_yaw_in_base: -90.0  # deg, ᴮR_G = Rz(this): camera looks to the Kobuki's right at yaw 0 (2026-12-04)
+    axis_order: yaw_roll_pitch # verified 2026-12-03
+    motor_ids: [1, 3, 2]     # yaw, pitch, roll
+    joint_signs: [1.0, -1.0, 1.0]  # motor deg -> joint angle, verified 2026-12-04
+    damping: 0.01            # λ of J#_λ (as imu_stab)
+    joint_limits: [70.0, 30.0, 20.0]  # deg, ± around the saved zero. yaw 70: cables tight at about ±90 (checked by hand 2026-12-08); pitch/roll imu_stab defaults
+    rate_limit: 60.0         # deg/s (imu_stab, tested)
+    accel_limit: 0.0         # deg/s², 0 = off (as imu_stab); the drivers' trapezoid profile limits it
+    follow_limit: 10.0       # deg, e_max of eq. 11 (design choice; follow error stayed < 5° in imu_stab)
+    follow_abort: 15.0       # deg, stop the loop (imu_stab)
+    imu_timeout: 0.2         # s without IMU A -> hold (imu_stab)
+    innovation_gain: [0.0, 0.0, 0.0]  # K per axis of B; 0 = paper eq. 9 (replay best for T_a >= 40 ms, §11).
+                             # Real-timing replay: K ~ 1 helped on y_B (robot pitch) only; try [0.0, 1.0, 0.0]
+    p0: 0.01                 # (rad/s)², eq. 8, tuned by replay_weighting on unet_m_all (gimbal_floor_s5)
+    p1: 0.0                  # (rad/s)² per step, same replay
+    gyro_noise: [0.0011, 0.0007, 0.0010]  # rad/s, IMU A at rest (replay, test runs s5)
+    cpu_core: -1             # pin the loop thread to this core; -1 = not pinned
+    # Image feedback on yaw/pitch from /gimbal/tag (Paper_changes.md §12), values tested with imu_stab on 2026-12-05
+    tag_calibration_file: ~/gimbal_can/track_calib.json  # J from gimbal_web "calibrate" (960x540, rotate 0)
+    vision_gain: 0.2         # time constant 0.5 s; 0 = no image feedback. Higher can oscillate (camera latency)
+    vision_deadband: 12.0    # px
+    vision_max_rate: 30.0    # deg/s
+
+imu_a:                       # gimbal_control imu_node (standalone IMU A publisher)
+  ros__parameters:
+    bus: 3                   # /dev/i2c-3, i2c-gpio overlay (GPIO23/24)
+    address: 0x4B
+    accel: true              # also read the accelerometer (incl. gravity)
+    report_interval: 0.01    # s, gyro (and accel) report period. Tested: 100 and 200 Hz OK; >= 250 Hz the
+                             # stream stalls without errors (Adafruit library + software I2C)
+    timeout: 0.1             # s without a sample -> error
+    frame_id: imu_a
+    dynamic_calibration: false  # BNO08x's own running bias estimation; off so imu_calibrate's result stays valid
+    calibration_file: '/home/user/TurtleGimbal/src/gimbal_bringup/config/imu_a_calibration.yaml'     # absolute path to imu_calibrate YAML (src/gimbal_control/README.md); '' = uncalibrated
+
+vision:                      # src/gimbal_vision/README.md
+  ros__parameters:
+    device: ''               # '' = find the camera by camera_name in /dev/v4l/by-id
+    camera_name: DECXIN
+    width: 960               # px, processed image: must match the tracking calibration
+    height: 540
+    rotate: 0                # 0 | 90 | 180 | 270, as at calibration
+    fps: 15.0                # processed frames/s; ~27 fps at full size overheated the Pi 4
+    detect_scale: 0.5        # tag search on a half-size image (1.0 finds smaller/farther tags, more CPU)
+    tag_id: -1               # -1 = largest tag of any id
+    exposure_offset: 0.05    # s, stamp = grab time - this (tag_track.CAMERA_LATENCY)
+    opencv_threads: 2
+    publish_image: false     # annotated JPEG on /gimbal/camera/annotated/compressed (viewing; CPU and bag size)

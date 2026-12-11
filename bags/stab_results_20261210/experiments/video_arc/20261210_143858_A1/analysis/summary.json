@@ -1,0 +1,70 @@
+{
+ "run": "20261210_143858_A1",
+ "series": "video_arc",
+ "group": "A",
+ "n": 1,
+ "mode": "feedback_only",
+ "video": false,
+ "drive_s": 50.35,
+ "drive": {
+  "frames": 756,
+  "found_pct": 85.8,
+  "rms_deg": 2.245,
+  "rms_yaw_deg": 2.106,
+  "rms_pitch_deg": 0.778,
+  "p95_deg": 4.631,
+  "max_deg": 8.785
+ },
+ "rest_before": {
+  "frames": 95,
+  "found_pct": 100.0,
+  "rms_deg": 0.241,
+  "rms_yaw_deg": 0.213,
+  "rms_pitch_deg": 0.113,
+  "p95_deg": 0.273,
+  "max_deg": 0.273
+ },
+ "prediction_used_pct": 0.0,
+ "roll_setpoint_drift_deg": 2.72,
+ "temp_start": "temp 67 C",
+ "temp_end": "temp 69 C",
+ "prediction_rate_at_rest": 20.1,
+ "blocks": {
+  "arcs left/right at v 0.1 m/s, w 0.5 rad/s": {
+   "frames": 198,
+   "found_pct": 91.4,
+   "rms_deg": 1.99,
+   "rms_yaw_deg": 1.844,
+   "rms_pitch_deg": 0.747,
+   "p95_deg": 3.377,
+   "max_deg": 5.415
+  },
+  "arcs left/right at v 0.1 m/s, w 0.8 rad/s": {
+   "frames": 174,
+   "found_pct": 85.6,
+   "rms_deg": 2.523,
+   "rms_yaw_deg": 2.31,
+   "rms_pitch_deg": 1.015,
+   "p95_deg": 4.736,
+   "max_deg": 6.453
+  },
+  "arcs left/right at v 0.15 m/s, w 1.0 rad/s": {
+   "frames": 150,
+   "found_pct": 72.7,
+   "rms_deg": 3.207,
+   "rms_yaw_deg": 3.043,
+   "rms_pitch_deg": 1.011,
+   "p95_deg": 6.066,
+   "max_deg": 7.42
+  },
+  "quick arc reversals": {
+   "frames": 84,
+   "found_pct": 71.4,
+   "rms_deg": 2.797,
+   "rms_yaw_deg": 2.726,
+   "rms_pitch_deg": 0.627,
+   "p95_deg": 5.228,
+   "max_deg": 8.785
+  }
+ }
+}

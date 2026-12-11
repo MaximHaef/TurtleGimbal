@@ -1,0 +1,31 @@
+series: video_rand
+group: B
+run: 1
+mode: prediction_assisted
+model: unet_s_all
+image_feedback: on       # vision_gain 0.2, both groups; parameters below
+video: true       # annotated camera frames in the bag (/gimbal/camera/annotated/compressed)
+predictor_host: robot      # robot = robot Pi (predictor.launch.py), local = gimbal Pi
+base_command_rate: 47.0
+base_command_rx_minus_stamp_ms: -1.4
+predictor:
+  model: 'unet_s_all'
+  num_samples: '8'
+  predictor_period: '0.05'
+  inference_threads: '1'
+  mounting_file: '/home/hungchun/kobuki_ws/install/gimbal_bringup/share/gimbal_bringup/config/imu_a_mounting.yaml'
+prediction_rate_at_rest: 20.0
+image_feedback:
+  vision_gain: '0.2'
+  vision_deadband: '12.0'
+  vision_max_rate: '30.0'
+  tag_calibration_file: '~/gimbal_can/track_calib.json'
+tag_offset_at_rest_px: [9.0, 3.0]
+tag_rate_at_rest: 10.8
+tag_seen_pct_at_rest: 100
+sequence: stab_rand_seq.yaml
+start: 20261210_123701
+temp_start: 'temp 64 C'
+temp_end: 'temp 69 C'
+gimbal_voltage_note: ''   # fill in if measured
+notes: ''

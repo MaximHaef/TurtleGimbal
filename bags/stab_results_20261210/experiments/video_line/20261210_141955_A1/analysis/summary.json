@@ -1,0 +1,79 @@
+{
+ "run": "20261210_141955_A1",
+ "series": "video_line",
+ "group": "A",
+ "n": 1,
+ "mode": "feedback_only",
+ "video": false,
+ "drive_s": 48.95,
+ "drive": {
+  "frames": 735,
+  "found_pct": 94.1,
+  "rms_deg": 2.148,
+  "rms_yaw_deg": 2.077,
+  "rms_pitch_deg": 0.55,
+  "p95_deg": 3.92,
+  "max_deg": 6.024
+ },
+ "rest_before": {
+  "frames": 118,
+  "found_pct": 100.0,
+  "rms_deg": 0.533,
+  "rms_yaw_deg": 0.213,
+  "rms_pitch_deg": 0.488,
+  "p95_deg": 0.561,
+  "max_deg": 0.561
+ },
+ "prediction_used_pct": 0.0,
+ "roll_setpoint_drift_deg": -1.47,
+ "temp_start": "temp 69 C",
+ "temp_end": "temp 70 C",
+ "prediction_rate_at_rest": 16.8,
+ "blocks": {
+  "forward/back 0.2 m at 0.1 m/s": {
+   "frames": 162,
+   "found_pct": 99.4,
+   "rms_deg": 1.53,
+   "rms_yaw_deg": 1.499,
+   "rms_pitch_deg": 0.307,
+   "p95_deg": 2.212,
+   "max_deg": 2.434
+  },
+  "forward/back 0.25 m at 0.2 m/s": {
+   "frames": 117,
+   "found_pct": 94.9,
+   "rms_deg": 2.685,
+   "rms_yaw_deg": 2.617,
+   "rms_pitch_deg": 0.599,
+   "p95_deg": 3.868,
+   "max_deg": 4.093
+  },
+  "forward/back 0.3 m at 0.3 m/s": {
+   "frames": 102,
+   "found_pct": 91.2,
+   "rms_deg": 3.456,
+   "rms_yaw_deg": 3.384,
+   "rms_pitch_deg": 0.703,
+   "p95_deg": 5.167,
+   "max_deg": 6.024
+  },
+  "quick reversals at 0.2 m/s": {
+   "frames": 84,
+   "found_pct": 85.7,
+   "rms_deg": 1.99,
+   "rms_yaw_deg": 1.854,
+   "rms_pitch_deg": 0.725,
+   "p95_deg": 3.322,
+   "max_deg": 4.964
+  },
+  "stop-and-go at 0.2 m/s": {
+   "frames": 120,
+   "found_pct": 87.5,
+   "rms_deg": 2.314,
+   "rms_yaw_deg": 2.252,
+   "rms_pitch_deg": 0.53,
+   "p95_deg": 3.546,
+   "max_deg": 4.424
+  }
+ }
+}
