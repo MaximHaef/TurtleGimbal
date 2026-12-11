@@ -1,6 +1,6 @@
 # base_command: command relay on the robot Pi
 
-The only project node that runs on the robot (Kobuki) Pi. It lets any machine on the network drive the base, and tells the gimbal Pi exactly which command the base is executing.
+The project's relay node on the robot (Kobuki) Pi; the predictor may also run there (`src/gimbal_predictor/ROBOT_PI.md`). It lets any machine on the network drive the base, and tells the gimbal Pi exactly which command the base is executing.
 
 ```
 gimbal Pi                                   robot Pi

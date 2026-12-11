@@ -5,12 +5,14 @@ Control law: controller.py. In short, every control_period:
 - prediction_assisted: they cancel the predicted base rate at t + T_a (eqs. 8, 9) instead, and fall
   back to the live rate while no prediction covers t + T_a.
 The joint-rate command is integrated into position setpoints for the JC2804 motors (eq. 11).
-Visual feedback (q̇_fb) is not in this node yet.
+Both modes add the image feedback q̇_fb on yaw and pitch from the AprilTag offset (vision_feedback.py,
+Paper_changes.md §12) when `vision_gain` > 0 and the tracking calibration is loaded.
 
 Inputs:  /gimbal/imu_a       sensor_msgs/Imu from imu_node: calibrated IMU A gyro, sensor frame A,
                              gimbal Pi stamps. Rotated into B with ᴮR_A (`mounting_file`, or the
                              R_BA of the predictor's `model`: both nodes must use the same).
          /gimbal/prediction  BaseMotionCandidates (predictor), stamp t_k on the robot Pi clock.
+         /gimbal/tag         TagObservation (vision node), stamp = exposure time (gimbal Pi clock).
 Output:  setpoints over CAN, and /gimbal/control_state (GimbalControlState) every tick.
 
 Threads: the subscriptions run in the executor; the loop runs in its own thread at a fixed period
@@ -26,6 +28,7 @@ holding their last setpoint (the drivers have no timeout or disable; emergency s
 `dry_run`: no CAN, the measured angles are the setpoints (testing without motors).
 Mode switch at runtime: ros2 param set /gimbal_control mode prediction_assisted
 """
+import json
 import math
 import os
 import sys
@@ -37,7 +40,7 @@ from pathlib import Path
 import numpy as np
 import rclpy
 import yaml
-from gimbal_interfaces.msg import BaseMotionCandidates, GimbalControlState
+from gimbal_interfaces.msg import BaseMotionCandidates, GimbalControlState, TagObservation
 from geometry_msgs.msg import Vector3
 from rcl_interfaces.msg import SetParametersResult
 from rclpy.exceptions import ParameterUninitializedException
@@ -48,8 +51,9 @@ from rclpy.time import Time
 from sensor_msgs.msg import Imu
 
 from gimbal_control.controller import MODES, PREDICTION_ASSISTED, ControlConfig, Controller
-from gimbal_control.kinematics import rot_z
+from gimbal_control.kinematics import PITCH, YAW, rot_z
 from gimbal_control.lookahead import Lookahead
+from gimbal_control.vision_feedback import VisionFeedback
 
 JOINTS = ('yaw', 'pitch', 'roll')
 IMU_WAIT = 5.0          # s, warn while waiting for the first IMU A sample at start
@@ -117,6 +121,10 @@ class ControlNode(Node):
         self.declare_parameter('p1', 0.0)                                          # (rad/s)² per step
         self.declare_parameter('gyro_noise', [0.0011, 0.0007, 0.0010])             # rad/s, Σ_gyr std
         self.declare_parameter('cpu_core', -1)                                     # -1 = not pinned
+        self.declare_parameter('tag_calibration_file', '')                         # track_calib.json
+        self.declare_parameter('vision_gain', 0.2)                                 # 0 = no image feedback
+        self.declare_parameter('vision_deadband', 12.0)                            # px
+        self.declare_parameter('vision_max_rate', 30.0)                            # deg/s
 
         self.period = self.param('control_period')
         if self.period <= 0:
@@ -150,6 +158,7 @@ class ControlNode(Node):
         self.p0, self.p1 = self.param('p0'), self.param('p1')
         self.imu_timeout = self.param('imu_timeout')
         self.dry_run = self.param('dry_run')
+        self.vision = self.load_vision()
 
         self.mode = self.param('mode')
         reason = self.mode_problem(self.mode)
@@ -169,6 +178,7 @@ class ControlNode(Node):
         self.pub = self.create_publisher(GimbalControlState, '/gimbal/control_state', 50)
         self.create_subscription(Imu, '/gimbal/imu_a', self.on_imu, 50)
         self.create_subscription(BaseMotionCandidates, '/gimbal/prediction', self.on_prediction, 10)
+        self.create_subscription(TagObservation, '/gimbal/tag', self.on_tag, 10)
 
         self.thread = threading.Thread(target=self.run, name='control_loop', daemon=True)
         self.thread.start()
@@ -176,6 +186,7 @@ class ControlNode(Node):
             f'gimbal_control: period {self.period} s, mode {self.mode}, axes {", ".join(axes)}, '
             f'T_a {"[" + ", ".join(f"{d * 1e3:.0f}" for d in delay) + "] ms" if self.has_delay else "not set"}, '
             f'K {list(self.cfg.innovation_gain)}, R_BA from {self.R_BA_source}'
+            + (f', image feedback gain {self.param("vision_gain")}' if self.vision else ', no image feedback')
             + (', DRY RUN (no CAN)' if self.dry_run else ''))
 
     # ---------------------------------------------------------------- parameters
@@ -225,6 +236,31 @@ class ControlNode(Node):
             if self.lookahead is not None:
                 self.lookahead.add_gyro(*sample)
         self.imu_event.set()
+
+    def load_vision(self):
+        """VisionFeedback from the tracking calibration, or None (gain 0, no file, or unreadable file)."""
+        gain, path = self.param('vision_gain'), self.param('tag_calibration_file').strip()
+        if gain <= 0:
+            return None
+        if not path:
+            self.get_logger().warn('vision_gain > 0 but no tag_calibration_file: no image feedback')
+            return None
+        try:
+            with open(os.path.expanduser(path)) as f:
+                J = json.load(f)['J']
+            return VisionFeedback(J, self.param('joint_signs')[:2], gain=gain,
+                                  deadband=self.param('vision_deadband'),
+                                  max_rate=math.radians(self.param('vision_max_rate')))
+        except (OSError, ValueError, KeyError) as e:
+            self.get_logger().warn(f'tag calibration {path} not usable ({e}): no image feedback')
+            return None
+
+    def on_tag(self, msg):
+        if self.vision is None:
+            return
+        offset = (msg.dx, msg.dy) if msg.detected else None
+        with self.lock:
+            self.vision.on_tag(to_sec(msg.header.stamp), offset)
 
     def on_prediction(self, msg):
         m, f = msg.num_samples, msg.horizon
@@ -307,7 +343,11 @@ class ControlNode(Node):
                 imu = self.imu_latest
                 if imu is not None and now - imu[0] > self.imu_timeout:
                     imu = None
-                sig = controller.step(now, dt, self.mode, imu, self.lookahead, q_meas)
+                fb = None
+                if self.vision is not None and imu is not None:   # stale IMU: everything holds
+                    fb = np.zeros(3)
+                    fb[[YAW, PITCH]] = self.vision.rates(now, dt)
+                sig = controller.step(now, dt, self.mode, imu, self.lookahead, q_meas, fb)
             t1 = time.monotonic()
             if motors is None:
                 q_meas = controller.q_ref.copy()

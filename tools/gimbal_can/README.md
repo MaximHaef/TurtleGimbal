@@ -337,6 +337,8 @@ separate rotation from translation, but the application works at about 1 m.)
 
 ### IMU + image feedback
 
+The ROS nodes now run the same: `vision` (camera + tag, `src/gimbal_vision`) and the image feedback in `gimbal_control` (`vision_feedback.py`, identical rates). This tool stays as the reference and for calibration (button ①).
+
 Tick "加上 tag 影像反饋" in the "IMU 穩定" section (needs the tracking calibration). On top of the
 IMU feedforward, yaw and pitch get `gain·10 · (d − correction applied since the frame)` deg/s,
 with `d = −J_joint⁻¹ · [dx, dy]` the correction that would centre the tag (J from the tracking

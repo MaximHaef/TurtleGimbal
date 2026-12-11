@@ -6,7 +6,7 @@ Tests the trained residual models in the `predictor` node on the gimbal Pi: inst
 
 - [ ] The branch `predictor-onnx-models` is on GitHub (`MaximHaef/TurtleGimbal`). It is not merged yet; ask Maxim if `git fetch` does not find it.
 - [ ] You can SSH into the gimbal Pi (Wi-Fi `192.168.50.206`; check with `ip -4 addr` on the Pi if it changed), and it has internet for `pip`.
-- [ ] The robot Pi is running `base_command` as usual (systemd service, nothing to start by hand). The Ethernet cable between the Pis is plugged in.
+- [ ] `kobuki_node` and `base_command` started on the robot Pi: if `systemctl status base_command` shows no such unit (the systemd service of `src/base_command/README.md` step 5 is not installed), run `source ~/kobuki_ws/install/setup.bash && ros2 launch base_command base_command.launch.py` in its own terminal. Check on the gimbal Pi: `ros2 topic hz /base_command` shows about 50 Hz. The Ethernet cable between the Pis is plugged in.
 - [ ] IMU A is connected to the gimbal Pi (I2C bus 3, address 0x4B).
 - [ ] Robot battery charged; enough floor space to drive about 2 m in each direction for the live test.
 

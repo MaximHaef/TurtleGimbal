@@ -6,7 +6,9 @@ inference never blocks the control loop.
 At each step it takes the latest executed command u_k from /base_command
 (stamp t_k), rolls out eq. (6) over F steps and publishes it on
 /gimbal/physical_prediction. Whether the command is current is judged by when
-it arrived here, which works even if the two Pis' clocks differ.
+it arrived here, which works even if the two Pis' clocks differ. With a model,
+u_k is the newest command that IMU A already covers (context.covered_command):
+on the robot Pi the commands are local and IMU A arrives later over the cable.
 
 The parameter `model` selects the residual network (eq. 7):
 
@@ -24,13 +26,14 @@ Inference can take longer than the input periods. The subscriptions run in their
 own callback group on a second executor thread (ONNX Runtime releases the GIL),
 so the histories stay current while the network runs; a lock guards them.
 """
+import math
 import threading
 import time
 
 import numpy as np
 import rclpy
 from ament_index_python.packages import get_package_share_directory
-from geometry_msgs.msg import TwistStamped, Vector3
+from geometry_msgs.msg import Twist, TwistStamped, Vector3
 from gimbal_interfaces.msg import BaseMotionCandidates, BaseMotionPrediction
 from nav_msgs.msg import Odometry
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
@@ -40,7 +43,7 @@ from rclpy.node import Node
 from rclpy.parameter import Parameter
 from sensor_msgs.msg import Imu
 
-from gimbal_predictor.context import ContextError, build_context
+from gimbal_predictor.context import ContextError, build_context, covered_command
 from gimbal_predictor.history import History
 from gimbal_predictor.physical_model import rollout
 from gimbal_predictor.residual_model import ResidualModel, find_model
@@ -51,6 +54,16 @@ NO_MODEL = ('', 'none')
 
 def to_sec(stamp):
     return stamp.sec + stamp.nanosec * 1e-9
+
+
+def stamped_command(t, u):
+    """TwistStamped with stamp t [s] and u = (v_cmd, w_cmd), as /base_command carried it."""
+    msg = TwistStamped(twist=Twist())
+    sec = math.floor(t)
+    msg.header.stamp.sec = sec
+    msg.header.stamp.nanosec = min(int(round((t - sec) * 1e9)), 999_999_999)
+    msg.twist.linear.x, msg.twist.angular.z = float(u[0]), float(u[1])
+    return msg
 
 
 class PredictorNode(Node):
@@ -218,6 +231,8 @@ class PredictorNode(Node):
                 w0 = self.state_at(self.gyro_w, t_k, 'gyro')
             else:
                 try:
+                    t_k, u_k = covered_command(self.commands, self.imu, self.model.imu_period, self.state_timeout)
+                    command = stamped_command(t_k, u_k)
                     context, v0, w0 = build_context(t_k, self.commands, self.odom_v, self.imu, self.model.spec)
                 except ContextError as e:
                     self.get_logger().warn(f'no context: {e}, skipping prediction', throttle_duration_sec=5.0)

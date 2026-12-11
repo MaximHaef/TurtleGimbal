@@ -2,7 +2,7 @@
 
 The implementation now uses the robot's body-velocity command as the model input instead of wheel angular-speed commands. The reason is the Kobuki (TurtleBot 2) base: its driver takes `(v, ω_z)` on `/commands/velocity`, and its serial protocol has no per-wheel command. The firmware drives the wheels from a (speed, radius) pair. Section and equation numbers below refer to [Bravo_Team.md](Bravo_Team.md) / `../Bravo_Team.pdf`.
 
-Sections 1–5 do not change the method: eqs. (3), (4) and (6)–(10) keep their form, and only the input u, eq. (5) and the wording that refers to them change. Like the paper, the implementation predicts only the base angular velocity (d_r = 3). Section 6 records that an earlier extension to the accelerometer was dropped, so the paper needs no change there. Section 7 changes the context and the residual targets used for training. Section 8 changes the gimbal kinematics (eqs. 1, 2) to the axis order and mounting measured on the hardware. Section 9 changes the motor interface from velocity mode to position setpoints; eq. (10) keeps its form, and a new eq. (11) integrates its output. Section 10 removes IMU B: the gimbal has one IMU, on its base, and the paper can call it just "the IMU". Section 11 uses the measured base rate in the controller: it is the feedback-only baseline and the fallback when no prediction is valid, and each joint gets its own look-ahead T_a. It also records an offline check of anchoring the prediction on the live gyro, which is not adopted.
+Sections 1–5 do not change the method: eqs. (3), (4) and (6)–(10) keep their form, and only the input u, eq. (5) and the wording that refers to them change. Like the paper, the implementation predicts only the base angular velocity (d_r = 3). Section 6 records that an earlier extension to the accelerometer was dropped, so the paper needs no change there. Section 7 changes the context and the residual targets used for training. Section 8 changes the gimbal kinematics (eqs. 1, 2) to the axis order and mounting measured on the hardware. Section 9 changes the motor interface from velocity mode to position setpoints; eq. (10) keeps its form, and a new eq. (11) integrates its output. Section 10 removes IMU B: the gimbal has one IMU, on its base, and the paper can call it just "the IMU". Section 11 uses the measured base rate in the controller: it is the feedback-only baseline and the fallback when no prediction is valid, and each joint gets its own look-ahead T_a. It also records an offline check of anchoring the prediction on the live gyro, which is not adopted. Section 12 replaces the orientation error e_R by image feedback from an AprilTag offset, on yaw and pitch.
 
 ## 1. Input definition
 
@@ -99,6 +99,8 @@ with $\boldsymbol\omega$ the IMU A gyro in B ($d_r = 3$), and the prediction is 
 - One-step residuals difference successive noisy gyro samples.
 
 **Initial state (changes Section 5).** $\omega_z$ at $t_k$ is the newest IMU A sample (in B) instead of the Kobuki gyro, which lags IMU A by 40–50 ms. $v$ still comes from odometry. The predictor node does the same when a model is selected; with `model: none` (physical model only) it still starts from the Kobuki gyro.
+
+**Which command is $t_k$ (predictor node, 2026-12-09).** In training, every command stamp is a $t_k$, and the newest IMU A sample at or before it is at most about one IMU period older. Live, the node uses the newest command that IMU A already covers (stamp ≤ newest IMU A stamp + one IMU period, `context.covered_command`), not simply the newest command. On the gimbal Pi this is the same thing, because the commands arrive over the cable after IMU A. With the predictor on the robot Pi the commands are local and IMU A arrives later; the newest command then failed the context check ("newest IMU A sample more than 30 ms before $t_k$") in about half of the steps. The prediction now starts from a command a few milliseconds older, which the 200 ms horizon covers. If IMU A lags the newest command by more than `state_timeout` (0.1 s), there is no prediction (IMU stopped or clocks not synced). The paper's $t_k$ ("the time of the latest command") needs no change: the latest command *for which the IMU history is complete*.
 
 ## 8. Gimbal axis order and mounting (Sec. II-A, eqs. 1, 2)
 
@@ -289,3 +291,40 @@ The roll and pitch rates (ω_x, ω_y) behave the same: eq. (9) is best, and hold
 - $T_{a,i}$ from setpoint to joint motion: `tools/gimbal_can/actuation_delay.py` on the `stab_*.csv` logs of imu_stab or on a `gimbal_control` bag. The 40–60 ms above are from base motion to joint motion, which also includes the IMU sample age and the loop period.
 - Prediction-assisted vs. feedback-only on the same scripted base motion (excitation sequences).
 - Whether $K > 0$ helps on the hardware, first on the robot's pitch axis (`innovation_gain: [0, 1, 0]`).
+
+## 12. Image feedback from an AprilTag offset instead of e_R (Sec. II-C, eq. 10, Fig. 2)
+
+**What changes.** The paper's visual feedback is the orientation error $\mathbf{e}^C_R = \mathrm{Log}({}^C R_{C_d})^\vee$ with $\dot{\mathbf{q}}_{\mathrm{fb}} = J^\#_\lambda\,{}^B R_C\,K_R\,\mathbf{e}^C_R$. The implementation uses image-based feedback on the yaw and pitch joints instead. Its input is the pixel offset $\mathbf{e}_p = (d_x, d_y)$ of a fixed AprilTag from the image centre:
+$$
+\mathbf{d}_k = -J_p^{-1}\,\mathbf{e}_{p,k}, \qquad
+\dot{\mathbf{q}}_{\mathrm{fb}}^{(\psi,\theta)}(t) = \mathrm{sat}\Big(k_v\big[\mathbf{d}_k - (\mathbf{a}(t) - \mathbf{a}(t_k))\big]\Big), \qquad \mathbf{a}(t) = \int_0^t \dot{\mathbf{q}}_{\mathrm{fb}}^{(\psi,\theta)}\,d\tau.
+$$
+- $J_p$ (px/rad, 2×2) is the image Jacobian of the yaw and pitch joints, measured by moving each joint by a small step. $\mathbf{d}_k$ is the joint correction that would centre the tag in frame $k$.
+- $t_k$ is the exposure time of frame $k$. Subtracting the correction applied since $t_k$ removes the camera latency from the loop: only the error the frame still shows is corrected, so a late frame does not cause overshoot.
+- $k_v$ is the gain (1/s), and sat limits the rate. Within a deadband, or without a tag, $\mathbf{d}_k = 0$.
+- Roll gets no image feedback.
+
+**Why.**
+- This feedback runs on the hardware: `tools/gimbal_can/imu_stab.py` on 2026-12-05. With the IMU feedforward, the tag mean offset went from 83 px (drifting to 230 px) to about 5 px, and the shake dropped from 74/33 to 39/21 px (dx/dy std).
+- The ROS node uses the same law, ported unchanged and checked to give identical rates (`gimbal_control/vision_feedback.py`).
+- It needs no camera intrinsics, tag size or desired orientation ${}^C R_{C_d}$. $J_p$ is measured on the assembled gimbal, so it also absorbs the camera mounting.
+- For small errors it is the 2-axis, image-space form of the paper's term. $J_p^{-1}\mathbf{e}_p$ approximates the yaw/pitch part of $J^\#_\lambda\,{}^B R_C\,\mathbf{e}^C_R$, and $k_v$ plays the role of $K_R$.
+- It also removes what the IMU cannot see: gyro drift, model errors, and the image shift caused by camera translation. That last one is relevant: the camera is about 10 cm off the Kobuki's turning centre and the tag about 1 m away (`tools/gimbal_can/README.md`).
+
+**Proposed text, Sec. II-C, replacing the definition of $\mathbf{e}^C_R$ and the second line of (10):**
+
+> Visual feedback uses a fixed fiducial (AprilTag). Let $\mathbf{e}_{p,k}$ be its pixel offset from the image centre in frame $k$, exposed at $t_k$, and let $J_p$ be the image Jacobian of the yaw and pitch joints, identified by small joint steps. The correction $\mathbf{d}_k = -J_p^{-1}\mathbf{e}_{p,k}$ is applied as $\dot{\mathbf{q}}_{\mathrm{fb}} = \mathrm{sat}(k_v[\mathbf{d}_k - (\mathbf{a}(t) - \mathbf{a}(t_k))])$, where $\mathbf{a}$ is the integral of $\dot{\mathbf{q}}_{\mathrm{fb}}$. The term $\mathbf{a}(t) - \mathbf{a}(t_k)$ removes the correction already applied since the exposure, so image latency does not cause overshoot.
+
+**Sections to adjust**
+
+| Location | Old | New (proposal) |
+|---|---|---|
+| Sec. II-C, second paragraph | Definition of $\mathbf{e}^C_R$ | The text above |
+| Eq. (10), second line | $\dot{\mathbf{q}}_{\mathrm{fb}} = J^\#_\lambda\,{}^B R_C\,K_R\,\mathbf{e}^C_R$ | $\dot{\mathbf{q}}_{\mathrm{fb}}$ as above (yaw, pitch; roll 0) |
+| Sec. II-C, last paragraph | "Visual correction must account for image timestamps, moving objects, and translation-induced parallax. Initial tests will use static, distant scenes ..." | "The fiducial must be static. Image timestamps are handled by the latency term; translation-induced image motion is corrected like rotation." |
+| Table I / II | $\mathbf{e}^C_R$, $K_R$ | $\mathbf{e}_p$ (px), $J_p$ (px/rad), $k_v$ (1/s), deadband (px) |
+| Fig. 2 | "Vision: $\mathbf{e}_R$" | "Vision: tag offset $\mathbf{e}_p$" |
+
+Values used on the hardware: $k_v = 2$ s⁻¹ (gain 0.2, time constant 0.5 s), deadband 12 px, rate limit 30 °/s, 15 fps at 960×540, exposure 50 ms before the grab time. $J_p$ measured on 2026-12-05 was about 21.8 px/° for yaw and −11.4 px/° for pitch (motor degrees).
+
+Not paper changes: the ROS message `TagObservation` on `/gimbal/tag`, and the camera handling (reader thread, reopen, detection on a half-size image).

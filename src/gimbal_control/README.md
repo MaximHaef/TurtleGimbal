@@ -118,6 +118,7 @@ The control loop on the gimbal Pi (Paper_changes.md §9–§11, ARCHITECTURE.md 
 |---|---|
 | `lookahead.py` | The newest `/gimbal/prediction`: eq. (8) weights updated with each IMU A sample (also those that arrived before the prediction), weighted mean (eq. 9) at any time in the horizon |
 | `controller.py` | One tick: feedforward, limits, setpoint integration (eq. 11). Modes below |
+| `vision_feedback.py` | Image feedback q̇_fb on yaw and pitch from the AprilTag offset (`/gimbal/tag`), ported unchanged from `tools/gimbal_can/imu_stab.VisionFeedback` (checked: identical rates) |
 | `motors.py` | The three JC2804 motors in joint radians (IDs, signs, turn offset, follow-error abort) on top of `jc2804.py` |
 | `control_node.py` | ROS wrapper: subscriptions, loop thread, CAN, `/gimbal/control_state` |
 
@@ -131,11 +132,12 @@ The control loop on the gimbal Pi (Paper_changes.md §9–§11, ARCHITECTURE.md 
 - `q_ref` is kept within `joint_limits` and within `follow_limit` (e_max) of the measured angles, then sent over CAN.
 - IMU A older than `imu_timeout`: all joints hold.
 - No CAN reply, or a motor more than `follow_abort` from its target: the loop stops and the motors hold their last setpoint. Cut the 12 V to release them.
-- Visual feedback (q̇_fb) is not in the node yet; it is logged as 0.
+- **Image feedback** (both modes): each frame on `/gimbal/tag` gives the yaw/pitch correction that would centre the tag, −J⁻¹·(dx, dy) with the tracking calibration J (`tag_calibration_file`). It is applied at `10·vision_gain` per second, minus what was already applied since the frame's exposure, so the camera latency does not cause overshoot. Deadband `vision_deadband` px, at most `vision_max_rate`. No tag → no correction. Roll gets none. `vision_gain: 0` turns it off.
 
 **Inputs:**
 - `/gimbal/imu_a` from `imu_node`. `gimbal.launch.py` starts `imu_node` too. Never run it together with `imu_stab.py`, `kin_view.py` or `gimbal_web.py`.
 - `/gimbal/prediction` from the predictor.
+- `/gimbal/tag` from the `vision` node (started by `gimbal.launch.py`). Never run it together with `gimbal_web.py` (same camera).
 - IMU A is rotated into B with the R_BA of the same `model` as the predictor (the launch argument `model:=` sets both), or with `mounting_file`. **Keep both nodes on the same R_BA.**
 
 **Output:** `/gimbal/control_state` (`gimbal_interfaces/GimbalControlState`) every tick, with all internal signals.
@@ -167,21 +169,28 @@ Safety as for `imu_stab`:
    - chrony synced (`chronyc tracking`).
    - `imu_a.calibration_file` set.
    - The predictor's `model` / `mounting_file` match the current IMU A mounting (ARCHITECTURE.md §5.3: R_BA is to be measured again).
-3. **Yaw only, robot still.**
-   - Set `axes: [yaw]`, `mode: feedback_only`, then `ros2 launch gimbal_bringup gimbal.launch.py`.
+   - `~/gimbal_can/track_calib.json` exists and the camera has not been remounted since. Otherwise calibrate again with `gimbal_web.py` (button ①, with `gimbal_web` alone; stop it afterwards).
+3. **Yaw only, robot still, IMU only.**
+   - Set `axes: [yaw]`, `mode: feedback_only`, `vision_gain: 0.0`, then `ros2 launch gimbal_bringup gimbal.launch.py`.
    - The log shows `control loop running` with angles near 0.
    - Turn the robot slowly by hand: the camera should keep its heading, as with `imu_stab`.
    - Stop with Ctrl-C: the motors keep holding.
 4. **All three joints.** Repeat with `axes: [yaw, pitch, roll]`, tilting the base gently by hand.
-5. **Prediction.**
+5. **Image feedback.**
+   - Fix the AprilTag (tag36h11) about 1 m away, near the image centre. Set `vision_gain: 0.2` and launch again.
+   - The `vision` log shows about 15 fps with the tag in about 100 % of frames. `ros2 topic echo /gimbal/tag --field dx` changes when you move the tag.
+   - The log line `image feedback gain 0.2` appears at start; a warning about `tag_calibration_file` means no feedback.
+   - Turn and tilt the base by hand: the tag stays near the centre and drifts back after the motion (as `imu_stab` + image feedback on 12-05). If it oscillates, lower `vision_gain`.
+   - To watch the image: `publish_image: true` and `rqt_image_view /gimbal/camera/annotated/compressed` on a machine in the same ROS domain.
+6. **Prediction.**
    - Drive the robot slowly with the keyboard node and run `ros2 param set /gimbal_control mode prediction_assisted`.
    - The 5 s log line should show `prediction used` close to 100 % and about 20 predictions/s.
    - Mean `compute` well below the period; no growing `overruns`.
-6. **Comparison run.** Play the same excitation sequence twice, once per mode, and record:
-   `ros2 bag record -s mcap /gimbal/control_state /gimbal/imu_a /gimbal/prediction /base_command /odom /cmd_vel`
+7. **Comparison run.** Play the same excitation sequence twice, once per mode, and record:
+   `ros2 bag record -s mcap /gimbal/control_state /gimbal/imu_a /gimbal/prediction /gimbal/tag /base_command /odom /cmd_vel`
    Note which bag used which mode.
-7. **Afterwards.**
+8. **Afterwards.**
    - Measure T_a again from the bags: `actuation_delay.py --bag <bag>`.
    - Note the values and anything unexpected, such as jerky motion in the drivers' trapezoid mode (Paper_changes.md §9, "Still to check").
 
-Tests: `python3 -m pytest -p no:cacheprovider src/gimbal_control/test/` (`test_lookahead.py`, `test_controller.py`, `test_motors.py` cover the node's logic).
+Tests: `python3 -m pytest -p no:cacheprovider src/gimbal_control/test/` (`test_lookahead.py`, `test_controller.py`, `test_vision_feedback.py`, `test_motors.py` cover the node's logic).

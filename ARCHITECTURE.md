@@ -30,11 +30,11 @@ The robot base is a Kobuki (TurtleBot 2). Its velocity command is the body veloc
 │  ┌───────────────▼─ gimbal_control node (real-time thread, Δt) ─────┐ │
 │  │ IMU A (gyro) ───────► proposal weights (8)                       │ │
 │  │                      weighted mean at t + T_a (9)                │ │
-│  │ IMU A rate, e_R ────► q̇_ff, q̇_fb, Limit (10) ──► motor driver    │ │
+│  │ IMU A rate, tag ────► q̇_ff, q̇_fb, Limit (10) ──► motor driver    │ │
 │  │ publishes internal signals for logging                           │ │
 │  └───────────────▲──────────────────────────────────────────────────┘ │
-│                  │ /gimbal/orientation_error (e_R + image stamp)      │
-│  ┌───────────────┴─ camera driver + vision node ────────────────────┐ │
+│                  │ /gimbal/tag (AprilTag offset + exposure stamp)     │
+│  ┌───────────────┴─ vision node (camera + AprilTag) ────────────────┐ │
 │  └──────────────────────────────────────────────────────────────────┘ │
 └───────────────────────────────────────────────────────────────────────┘
 ```
@@ -43,7 +43,7 @@ The robot base is a Kobuki (TurtleBot 2). Its velocity command is the body veloc
 
 | Component | Choice | Notes |
 |---|---|---|
-| Robot base | Kobuki (TurtleBot 2) with its own Raspberry Pi | ROS2 Humble, `kobuki_ros` driver (`kobuki_core` 1.4.1). The firmware runs the wheel velocity loops |
+| Robot base | Kobuki (TurtleBot 2) with its own Raspberry Pi (Pi 4 Model B Rev 1.5, 4 GB, 64-bit, checked 2026-12-09) | ROS2 Humble, `kobuki_ros` driver (`kobuki_core` 1.4.1). The firmware runs the wheel velocity loops |
 | Gimbal computer | Raspberry Pi 4 Model B, RAM **TBD** | 4 GB or more recommended |
 | Gimbal | 3 axes: yaw (outer), pitch (middle), roll (inner) | Axis order must be verified on the hardware (Sec. II-A) |
 | Gimbal motors | DC motors with encoders, model **TBD** | Driven in velocity mode. The motor-level PI velocity loop needs encoder feedback; where it runs (motor driver or Pi) is **TBD** |
@@ -88,7 +88,7 @@ All inertial data used by the controller comes from the gimbal IMU, IMU A (Sec. 
 
 #### base_command node (robot Pi, package `base_command`)
 
-The only project node on the robot Pi. `kobuki_node` and the firmware are not modified.
+The only project node on the robot Pi besides the predictor, when the predictor runs there (§4.2). `kobuki_node` and the firmware are not modified.
 
 - Subscribes to `/cmd_vel` and holds the latest request.
 - Every 1/`publish_rate` s: uses the held request, or zero if none arrived within `request_timeout` (the robot stops if the source or the network fails), applies the wheel-speed limit, and publishes the result to `/commands/velocity` and, stamped, to `/base_command`.
@@ -106,6 +106,7 @@ Any other machine can drive the robot by publishing `/cmd_vel`; only one source 
 ### 4.2 Predictor node
 
 - Runs in its own process, so that inference never blocks the control loop.
+- **Where:** on the gimbal Pi (`gimbal.launch.py`), or on the robot Pi when the gimbal Pi has too little CPU for the predictor and vision together (2026-12-09): `gimbal_bringup/predictor.launch.py` there (1 ONNX Runtime thread, `nice 10`, optional fixed cores, so `base_command`'s stop keeps its timing) and `gimbal.launch.py predictor:=false` on the gimbal Pi. `/base_command` and `/odom` are then local, IMU A crosses the cable. Deployment and load test: `src/gimbal_predictor/ROBOT_PI.md`.
 - Subscribes to `/base_command` and builds the context C_k from the last L commands u = (v_cmd, ω_z,cmd), the odometry speed v at t_k, and the last H IMU A gyro samples ω, calibrated and rotated into the base frame B (Paper_changes.md §7; normalization is inside the network module). A command older than `command_timeout` is not used; the predictor then publishes no prediction and gimbal_control falls back to feedback-only.
 - Rolls out the physical model and adds residuals sampled by flow matching (eq. 7, N Euler steps). The residual covers the angular velocity ω only (d_r = 3), as in the paper. The physical model is eq. (6) driven directly by u_k. The wheel-speed limit is already applied by `base_command`, and eq. (5) is not used here. Time constants τ_v and τ_ω.
 - **Physical model (implemented, `physical_model.py`):**
@@ -115,9 +116,10 @@ Any other machine can drive the robot by publishing `/cmd_vel`; only one source 
     - angular velocity [0, 0, ω_z]
     - translational acceleration [dv/dt, v·ω_z, 0] (forward + centripetal, without gravity); not used by the method, `BaseMotionPrediction.linear_acceleration`
   - **With a model,** ω_z(t_k) is the newest IMU A gyro sample (in B), as in training, not the Kobuki gyro, which lags IMU A by 40–50 ms (Paper_changes.md §7), and Δt, F, τ_v, τ_ω and the timeouts come from the model.
-  - **Clocks:** all inputs are stamped on the robot Pi and only compared with each other. Whether the command is current is judged by its arrival time on the gimbal Pi, so a clock offset between the Pis does not stop the predictor.
+  - **t_k with a model:** the newest command that IMU A already covers (stamp ≤ newest IMU A stamp + one IMU period), not simply the newest command, so the context is complete wherever the predictor runs (Paper_changes.md §7).
+  - **Clocks:** all inputs are stamped on the robot Pi and only compared with each other. Whether the command is current is judged by its arrival time at the predictor, so a clock offset between the Pis does not stop the predictor.
   - **Parameters** in `gimbal.yaml`: `tau_v`, `tau_omega` (measured); `horizon_dt` (= Δt) and `horizon_steps` (= F) are TBD, and the node does not start without them.
-- **Model selection (implemented):** parameter `model` in `gimbal.yaml` or `ros2 launch gimbal_bringup gimbal.launch.py model:=<name>`: a folder in `src/gimbal_predictor/models/` (`model.onnx` + `model.yaml` with the training settings, written by `tools/flow_predictor/export_onnx.py`), a path to such a folder, or `none` (physical model only). Shipped: `unet_m_all` (default; floor + chopsticks data), `unet_m` (floor only), `unet_s` (small flow U-Nets, N = 4, sized for the Pi 4), `unet_mse`, `dit_mse`, `lstm` (deterministic, M = 1; `lstm` is the LSTM of Lu et al., arXiv 2610.34849), and the large flow models `unet`, `dit` (N = 10, too slow for the Pi 4). Inference time on the Pi: `ros2 run gimbal_predictor bench_models` (checklist in the models README). Details and conditions (clock sync, IMU A rate, calibration, mounting): `src/gimbal_predictor/models/README.md`.
+- **Model selection (implemented):** parameter `model` in `gimbal.yaml` or `ros2 launch gimbal_bringup gimbal.launch.py model:=<name>`: a folder in `src/gimbal_predictor/models/` (`model.onnx` + `model.yaml` with the training settings, written by `tools/flow_predictor/export_onnx.py`), a path to such a folder, or `none` (physical model only). Shipped: `unet_m_all` (default; floor + chopsticks data), `unet_s_all` (same data, 0.45× the compute; used with the predictor on the robot Pi), `unet_m` (floor only), `unet_s` (small flow U-Nets, N = 4, sized for the Pi 4), `unet_mse`, `dit_mse` (deterministic, M = 1), and the large flow models `unet`, `dit` (N = 10, too slow for the Pi 4). Inference time on the Pi: `ros2 run gimbal_predictor bench_models` (checklist in the models README). Details and conditions (clock sync, IMU A rate, calibration, mounting): `src/gimbal_predictor/models/README.md`.
 - **Context (implemented, `context.py`):** the same vector as `make_windows` (checked by `tools/flow_predictor/test_export.py`), rejected with the same gap and timeout limits. IMU A (gimbal-Pi stamps) is compared with t_k (robot-Pi stamp), as in the training data, so the Pis must be synced (T5).
 - Runs all M samples as one batch (ONNX Runtime, CPU, `inference_threads`). The subscriptions run on a second executor thread, so a slow inference does not stall the inputs.
 - Publishes the M candidate trajectories X̂_k (rollout + residuals) on `/gimbal/prediction` (`gimbal_interfaces/BaseMotionCandidates`, flat M·F·3 array) with the timestamp of step k, plus the inference time.
@@ -132,15 +134,15 @@ Any other machine can drive the robot by publishing `/cmd_vel`; only one source 
 - Updates the proposal weights of the newest prediction with each IMU A gyro sample (eq. 8, log domain), including samples that arrived before the prediction.
 - `feedback_only`: feedforward from the live IMU A rate, q̇_ff = −J#_λ ω_gyr(t_s) (what `tools/gimbal_can/imu_stab.py` does). `prediction_assisted`: the weighted mean at t + T_a,i per joint (eq. 9, Paper_changes.md §11), with the live rate as fallback while the prediction does not cover t + T_a,i. Optional innovation gain K (default 0 = eq. 9).
 - Computes the joint rates with the damped pseudo-inverse of the Jacobian (eqs. 2, 10), limits rate (and acceleration, optional), integrates them into position setpoints within the joint limits and within e_max of the measured angles (eq. 11), and sends them over CAN.
-- q̇_fb (visual feedback) is still zero: the `vision` node is a stub; the AprilTag feedback exists only in `tools/gimbal_can`.
+- q̇_fb: image feedback on yaw and pitch from the AprilTag offset on `/gimbal/tag` (`vision_feedback.py`, ported unchanged from `tools/gimbal_can/imu_stab.py`; Paper_changes.md §12), in both modes, with the tracking calibration J (`tag_calibration_file`). Roll gets no feedback.
 - Publishes every tick on `/gimbal/control_state` (`GimbalControlState`): ω_gyr, ω̂, the ω fed forward per joint, q, q_ref, q̇_imu, q̇_ff, q̇_fb, q̇_cmd, prediction age, effective sample size, compute and CAN time.
 - Safe stop: on a CAN or follow-error fault the loop stops and the motors hold their last setpoint; IMU A stale → all joints hold.
 
 ### 4.4 Vision node
 
-- Takes images from the camera driver (`v4l2_camera` / `usb_cam`, or `camera_ros` for the Pi Camera Module).
-- Computes the orientation error e_R = Log(ᶜR_Cd)^∨ and publishes it with the image timestamp.
-- Starts with static, distant scenes or rotation-dominant motion, as in the paper.
+- **Implemented** (`gimbal_vision`, ported from `tools/gimbal_can/gimbal_web.py`; `src/gimbal_vision/README.md`): reads the USB camera itself (V4L2, MJPG 1280x720, found by name), processes at most 15 fps at 960x540 (the size the tracking calibration was measured at), finds tag36h11 AprilTags on a half-size image and publishes the largest one on `/gimbal/tag` (`TagObservation`: offset from the image centre in px, corners), also for frames without a tag. Stamp = grab time − 50 ms (exposure).
+- Not the paper's e_R: the feedback is image-based on the tag offset, yaw and pitch only (Paper_changes.md §12). The tag must be fixed in the scene; translation of the camera shows up as an offset that the feedback also removes.
+- Optional annotated JPEG on `/gimbal/camera/annotated/compressed` (`publish_image`) for viewing.
 
 ### 4.5 Offline tools (not on the Pi)
 
@@ -158,12 +160,12 @@ Any other machine can drive the robot by publishing `/cmd_vel`; only one source 
 
 | ID | Requirement |
 |---|---|
-| F1 | Drive the base from the gimbal Pi (or any other ROS2 machine) and receive the executed command, stamped, on the gimbal Pi. The Kobuki driver and firmware are not modified; `base_command` is the only project node on the robot Pi. |
+| F1 | Drive the base from the gimbal Pi (or any other ROS2 machine) and receive the executed command, stamped, on the gimbal Pi. The Kobuki driver and firmware are not modified; the only project nodes on the robot Pi are `base_command` and, optionally, the predictor (§4.2). |
 | F2 | Read the angular velocity of IMU A (gimbal base) on the gimbal Pi at the control rate. (IMU B was removed, Paper_changes.md §10.) |
 | F3 | Predict the base angular velocity over a horizon of F steps, as M candidate trajectories (physical model plus learned residual). |
 | F4 | Weight the candidates with the IMU A gyro (eq. 8) and provide the weighted prediction at t + T_a (eq. 9). |
 | F5 | Compute feedforward and feedback joint-rate commands (eq. 10) and send the limited command to the motors. |
-| F6 | Compute the visual orientation error and use it as feedback. |
+| F6 | Compute the visual error and use it as feedback. Implemented as the AprilTag offset (Paper_changes.md §12). |
 | F7 | Switch at runtime between feedback-only and prediction-assisted control, so the two can be compared. |
 | F8 | Record all inputs, internal signals and outputs with timestamps in a rosbag. |
 | F9 | Support a data-collection mode that runs excitation trajectories and records training data. |
@@ -204,7 +206,7 @@ Any other machine can drive the robot by publishing `/cmd_vel`; only one source 
 | History length | H | **TBD** | Design choice. Training setting: 30 |
 | Command history length | L | **TBD** | Design choice (Paper_changes.md §7). Training setting: 15 messages |
 | Prediction horizon | F | **TBD** | From T4. Training setting: 20 |
-| Trajectory samples | M | **TBD** | Limited by Pi 4 compute. `num_samples` in `gimbal.yaml`. Offline replay: M = 8 is nearly as good as 32. Laptop, 1 thread, M = 8, N = 4: `unet_m` 8.9 ms, `unet_s` 4.3 ms; Pi 4 estimated 5–10× slower, to be measured with `bench_models` |
+| Trajectory samples | M | **TBD** | Limited by Pi 4 compute. `num_samples` in `gimbal.yaml`. Offline replay: M = 8 is nearly as good as 32. Laptop, 1 thread, M = 8, N = 4: `unet_m` 8.9 ms, `unet_s` 4.3 ms. Robot Pi (Pi 4, 1.8 GHz, 2026-12-09), `unet_m_all`, N = 4, median / p95: 1 thread M = 4 23.6 / 28.2 ms, M = 8 40.5 / 44.3 ms; 2 threads M = 4 20.9 / 24.6 ms, M = 8 33.9 / 38.5 ms. Sustained 1 thread M = 8 (2.7 min, back-to-back): median 38–42 ms, spikes to 62 ms, temperature 68 → 78 °C and still rising without a fan (T8) |
 | Flow integration steps | N | **TBD** | Limited by Pi 4 compute. Fixed in the exported graph: `unet_m`, `unet_s` use N = 4, `unet`, `dit` N = 10. N = 4 is nearly as good as 10 in the offline evaluation |
 
 **Note on the base fit (`tools/sysid`):** The Kobuki is only roughly first-order. The values above are a compromise over all steps. What the learned residual has to cover:

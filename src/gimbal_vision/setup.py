@@ -16,7 +16,7 @@ setup(
     zip_safe=True,
     maintainer='Maxim Häfner',
     maintainer_email='haefner.maxim@gmail.com',
-    description='Visual orientation error e_R from camera images.',
+    description='Camera + AprilTag detection: tag offset for the image feedback (/gimbal/tag).',
     license='TODO',
     entry_points={
         'console_scripts': [

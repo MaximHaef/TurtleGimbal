@@ -17,6 +17,7 @@ sample index, as in training, so IMU A must report at the training rate.
 IMU A is stamped by the gimbal Pi and t_k by the robot Pi. The training data
 compares them directly, so this does too: the Pis must be chrony-synced (T5).
 """
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -43,6 +44,32 @@ class ContextSpec:
         """From the `window` entry of a model.yaml (dataset.WindowConfig as dict)."""
         return cls(**{k: window[k] for k in
                       ('history', 'cmd_history', 'state_timeout', 'max_imu_gap', 'max_cmd_gap')})
+
+
+def covered_command(commands, imu, imu_period, max_lag):
+    """t_k and u_k = (v_cmd, w_cmd) of the newest command that IMU A already covers.
+
+    In training, t_k is a command stamp and the newest IMU A sample at or before it
+    is at most about one IMU period older. Live, IMU A can arrive later than the
+    commands (predictor on the robot Pi: the commands are local, IMU A crosses the
+    cable). Taking the newest command with stamp <= newest IMU A stamp + imu_period
+    keeps that relation instead of rejecting the context; on the gimbal Pi, where
+    IMU A is ahead of the commands, this is simply the newest command.
+
+    raises ContextError if there is no such command, or if it is more than max_lag
+    older than the newest command (IMU A stopped, or the Pi clocks are not synced).
+    """
+    newest_imu = imu.at_or_before(math.inf)
+    newest_cmd = commands.at_or_before(math.inf)
+    if newest_imu is None or newest_cmd is None:
+        raise ContextError('no IMU A sample or no command yet')
+    cmd = commands.at_or_before(newest_imu[0] + imu_period)
+    if cmd is None:
+        raise ContextError('no command at or before the newest IMU A sample')
+    if newest_cmd[0] - cmd[0] > max_lag:
+        raise ContextError(f'IMU A lags the newest command by {newest_cmd[0] - cmd[0]:.3f} s > {max_lag} s '
+                           '(IMU stopped, or the Pi clocks are not synced)')
+    return cmd[0], np.asarray(cmd[1], dtype=float)
 
 
 def build_context(t_k, commands, odom_v, imu, spec):
