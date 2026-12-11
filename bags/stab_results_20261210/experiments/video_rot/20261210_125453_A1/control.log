@@ -1,0 +1,27 @@
+[imu_node-1] [INFO] [1796878518.268189798] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[control_node-2] [INFO] [1796878520.026479659] [gimbal_control]: feedback_only: 245 ticks, 25 overruns, prediction used 0 % (13.6 predictions/s), IMU stale 0 %, max compute 8.9 ms, max CAN 29.7 ms; q_ref -2.5 +1.1 +0.2 deg
+[imu_node-1] [INFO] [1796878523.271112038] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[vision_node-3] [INFO] [1796878523.440607128] [vision]: 14.7 fps, tag in 100 % of frames, detect max 29 ms, camera reopened 0x
+[control_node-2] [INFO] [1796878525.032686400] [gimbal_control]: feedback_only: 248 ticks, 10 overruns, prediction used 0 % (19.2 predictions/s), IMU stale 0 %, max compute 8.8 ms, max CAN 21.0 ms; q_ref -5.9 +0.9 -0.1 deg
+[imu_node-1] [INFO] [1796878528.266660486] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[control_node-2] [INFO] [1796878530.043247284] [gimbal_control]: feedback_only: 248 ticks, 11 overruns, prediction used 0 % (19.8 predictions/s), IMU stale 0 %, max compute 7.1 ms, max CAN 24.0 ms; q_ref +10.0 +1.0 +1.3 deg
+[imu_node-1] [INFO] [1796878533.268133179] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[vision_node-3] [INFO] [1796878533.507414386] [vision]: 15.1 fps, tag in 98 % of frames, detect max 21 ms, camera reopened 0x
+[control_node-2] [INFO] [1796878535.061297960] [gimbal_control]: feedback_only: 248 ticks, 17 overruns, prediction used 0 % (19.8 predictions/s), IMU stale 0 %, max compute 6.6 ms, max CAN 28.0 ms; q_ref +23.3 +1.0 +2.1 deg
+[imu_node-1] [INFO] [1796878538.265996633] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[control_node-2] [INFO] [1796878540.066854075] [gimbal_control]: feedback_only: 247 ticks, 12 overruns, prediction used 0 % (20.0 predictions/s), IMU stale 0 %, max compute 8.8 ms, max CAN 24.9 ms; q_ref +9.3 +1.3 +1.2 deg
+[imu_node-1] [INFO] [1796878543.267091680] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[vision_node-3] [INFO] [1796878543.560045870] [vision]: 15.1 fps, tag in 86 % of frames, detect max 20 ms, camera reopened 0x
+[control_node-2] [INFO] [1796878545.095122585] [gimbal_control]: feedback_only: 248 ticks, 12 overruns, prediction used 0 % (19.2 predictions/s), IMU stale 0 %, max compute 7.2 ms, max CAN 26.5 ms; q_ref -5.0 +0.9 +0.1 deg
+[imu_node-1] [INFO] [1796878548.266322177] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[control_node-2] [INFO] [1796878550.098148334] [gimbal_control]: feedback_only: 248 ticks, 16 overruns, prediction used 0 % (20.0 predictions/s), IMU stale 0 %, max compute 5.6 ms, max CAN 23.4 ms; q_ref +14.9 +1.2 +1.6 deg
+[imu_node-1] [INFO] [1796878553.267223030] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[vision_node-3] [INFO] [1796878553.625867803] [vision]: 15.1 fps, tag in 97 % of frames, detect max 19 ms, camera reopened 0x
+[control_node-2] [INFO] [1796878555.114524293] [gimbal_control]: feedback_only: 249 ticks, 13 overruns, prediction used 0 % (19.8 predictions/s), IMU stale 0 %, max compute 13.7 ms, max CAN 18.2 ms; q_ref +18.7 +1.3 +1.7 deg
+[imu_node-1] [INFO] [1796878558.265739027] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[control_node-2] [INFO] [1796878560.147445416] [gimbal_control]: feedback_only: 247 ticks, 16 overruns, prediction used 0 % (20.2 predictions/s), IMU stale 0 %, max compute 13.9 ms, max CAN 27.0 ms; q_ref +20.7 +1.2 +1.8 deg
+[imu_node-1] [INFO] [1796878563.270780547] [imu_a]: IMU A: 99.8 Hz, 0 read errors in 5 s
+[vision_node-3] [INFO] [1796878563.690607436] [vision]: 15.1 fps, tag in 89 % of frames, detect max 18 ms, camera reopened 0x
+[control_node-2] [INFO] [1796878565.158058046] [gimbal_control]: feedback_only: 247 ticks, 22 overruns, prediction used 0 % (19.8 predictions/s), IMU stale 0 %, max compute 14.3 ms, max CAN 24.9 ms; q_ref +28.0 +1.1 +2.3 deg
+[imu_node-1] [INFO] [1796878568.268199689] [imu_a]: IMU A: 100.2 Hz, 0 read errors in 5 s
+[control_node-2] [INFO] [1796878570.173145967] [gimbal_control]: feedback_only: 247 ticks, 19 overruns, prediction used 0 % (18.2 predictions/s), IMU stale 0 %, max compute 8.5 ms, max CAN 31.3 ms; q_ref +28.0 +1.1 +2.3 deg

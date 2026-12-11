@@ -1,0 +1,151 @@
+{
+ "run": "20261210_123317_A1",
+ "series": "video_rand",
+ "group": "A",
+ "n": 1,
+ "mode": "feedback_only",
+ "video": false,
+ "drive_s": 50.55,
+ "drive": {
+  "frames": 758,
+  "found_pct": 91.8,
+  "rms_deg": 2.148,
+  "rms_yaw_deg": 2.059,
+  "rms_pitch_deg": 0.612,
+  "p95_deg": 4.213,
+  "max_deg": 5.903
+ },
+ "rest_before": {
+  "frames": 100,
+  "found_pct": 100.0,
+  "rms_deg": 0.545,
+  "rms_yaw_deg": 0.483,
+  "rms_pitch_deg": 0.251,
+  "p95_deg": 0.546,
+  "max_deg": 0.584
+ },
+ "prediction_used_pct": 0.0,
+ "roll_setpoint_drift_deg": -1.92,
+ "temp_start": "temp 66 C",
+ "temp_end": "temp 68 C",
+ "prediction_rate_at_rest": 17.7,
+ "blocks": {
+  "random 0: straight at -0.16 m/s": {
+   "frames": 61,
+   "found_pct": 98.4,
+   "rms_deg": 2.374,
+   "rms_yaw_deg": 2.354,
+   "rms_pitch_deg": 0.309,
+   "p95_deg": 3.352,
+   "max_deg": 3.592
+  },
+  "random 1: arc v 0.12 m/s, w -0.61 rad/s": {
+   "frames": 49,
+   "found_pct": 87.8,
+   "rms_deg": 2.979,
+   "rms_yaw_deg": 2.933,
+   "rms_pitch_deg": 0.521,
+   "p95_deg": 4.659,
+   "max_deg": 5.903
+  },
+  "random 2: straight at -0.24 m/s": {
+   "frames": 51,
+   "found_pct": 86.3,
+   "rms_deg": 3.117,
+   "rms_yaw_deg": 3.091,
+   "rms_pitch_deg": 0.398,
+   "p95_deg": 4.681,
+   "max_deg": 4.792
+  },
+  "random 3: straight at +0.21 m/s": {
+   "frames": 50,
+   "found_pct": 94.0,
+   "rms_deg": 3.171,
+   "rms_yaw_deg": 3.139,
+   "rms_pitch_deg": 0.452,
+   "p95_deg": 4.225,
+   "max_deg": 4.387
+  },
+  "random 4: arc v 0.11 m/s, w +0.65 rad/s": {
+   "frames": 44,
+   "found_pct": 84.1,
+   "rms_deg": 2.301,
+   "rms_yaw_deg": 1.873,
+   "rms_pitch_deg": 1.336,
+   "p95_deg": 3.758,
+   "max_deg": 3.849
+  },
+  "random 5: arc v 0.15 m/s, w -0.63 rad/s": {
+   "frames": 45,
+   "found_pct": 93.3,
+   "rms_deg": 2.823,
+   "rms_yaw_deg": 2.808,
+   "rms_pitch_deg": 0.295,
+   "p95_deg": 4.76,
+   "max_deg": 5.856
+  },
+  "random 6: turn in place at +0.89 rad/s": {
+   "frames": 40,
+   "found_pct": 87.5,
+   "rms_deg": 1.797,
+   "rms_yaw_deg": 1.76,
+   "rms_pitch_deg": 0.364,
+   "p95_deg": 3.385,
+   "max_deg": 4.831
+  },
+  "random 7: turn in place at -0.56 rad/s": {
+   "frames": 45,
+   "found_pct": 95.6,
+   "rms_deg": 1.168,
+   "rms_yaw_deg": 1.131,
+   "rms_pitch_deg": 0.29,
+   "p95_deg": 2.03,
+   "max_deg": 3.202
+  },
+  "random 8: arc v 0.08 m/s, w +0.68 rad/s": {
+   "frames": 46,
+   "found_pct": 80.4,
+   "rms_deg": 1.734,
+   "rms_yaw_deg": 1.295,
+   "rms_pitch_deg": 1.153,
+   "p95_deg": 3.917,
+   "max_deg": 4.551
+  },
+  "random 9: turn in place at -0.70 rad/s": {
+   "frames": 39,
+   "found_pct": 89.7,
+   "rms_deg": 1.511,
+   "rms_yaw_deg": 1.493,
+   "rms_pitch_deg": 0.232,
+   "p95_deg": 2.841,
+   "max_deg": 4.331
+  },
+  "random 10: straight at +0.29 m/s": {
+   "frames": 41,
+   "found_pct": 80.5,
+   "rms_deg": 3.541,
+   "rms_yaw_deg": 3.509,
+   "rms_pitch_deg": 0.47,
+   "p95_deg": 4.988,
+   "max_deg": 5.672
+  },
+  "random 11: arc v 0.09 m/s, w +0.86 rad/s": {
+   "frames": 39,
+   "found_pct": 82.1,
+   "rms_deg": 2.516,
+   "rms_yaw_deg": 1.952,
+   "rms_pitch_deg": 1.587,
+   "p95_deg": 3.568,
+   "max_deg": 3.654
+  },
+  "random 12: turn in place at -0.49 rad/s": {
+   "frames": 58,
+   "found_pct": 100.0,
+   "rms_deg": 0.906,
+   "rms_yaw_deg": 0.884,
+   "rms_pitch_deg": 0.198,
+   "p95_deg": 1.477,
+   "max_deg": 2.588
+  }
+ }
+}

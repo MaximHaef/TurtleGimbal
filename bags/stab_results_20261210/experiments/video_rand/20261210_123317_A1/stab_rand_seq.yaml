@@ -1,0 +1,75 @@
+# Random-mix stabilisation experiment (fixed seed 20261210, the same file for A and B), same sequence for every run (A feedback_only vs B prediction_assisted).
+# Turns, arcs and straight moves in random order and size; every move is followed by its exact reverse.
+# 54 segments, 50.56 s. Commanded heading within +-34 deg, path within 0.25 m, ends at (+0.001, +0.000) m, +0.0 deg.
+# Each segment: duration [s], v [m/s] (+ forward), w [rad/s] (+ turn left).
+# Blocks (segment index):
+#     0  rest
+#     1  random 0: straight at -0.16 m/s
+#     5  random 1: arc v 0.12 m/s, w -0.61 rad/s
+#     9  random 2: straight at -0.24 m/s
+#    13  random 3: straight at +0.21 m/s
+#    17  random 4: arc v 0.11 m/s, w +0.65 rad/s
+#    21  random 5: arc v 0.15 m/s, w -0.63 rad/s
+#    25  random 6: turn in place at +0.89 rad/s
+#    29  random 7: turn in place at -0.56 rad/s
+#    33  random 8: arc v 0.08 m/s, w +0.68 rad/s
+#    37  random 9: turn in place at -0.70 rad/s
+#    41  random 10: straight at +0.29 m/s
+#    45  random 11: arc v 0.09 m/s, w +0.86 rad/s
+#    49  random 12: turn in place at -0.49 rad/s
+#    53  end rest
+segments:
+  - {duration: 5.00, v: 0, w: 0}
+  - {duration: 1.56, v: -0.16, w: 0}
+  - {duration: 0.40, v: 0, w: 0}
+  - {duration: 1.56, v: 0.16, w: 0}
+  - {duration: 0.50, v: 0, w: 0}
+  - {duration: 0.98, v: 0.12, w: -0.61}
+  - {duration: 0.40, v: 0, w: 0}
+  - {duration: 0.98, v: -0.12, w: 0.61}
+  - {duration: 0.90, v: 0, w: 0}
+  - {duration: 1.04, v: -0.24, w: 0}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 1.04, v: 0.24, w: 0}
+  - {duration: 0.70, v: 0, w: 0}
+  - {duration: 1.19, v: 0.21, w: 0}
+  - {duration: 0.40, v: 0, w: 0}
+  - {duration: 1.19, v: -0.21, w: 0}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 0.92, v: 0.11, w: 0.65}
+  - {duration: 0.50, v: 0, w: 0}
+  - {duration: 0.92, v: -0.11, w: -0.65}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 0.95, v: 0.15, w: -0.63}
+  - {duration: 0.50, v: 0, w: 0}
+  - {duration: 0.95, v: -0.15, w: 0.63}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 0.67, v: 0, w: 0.89}
+  - {duration: 0.50, v: 0, w: 0}
+  - {duration: 0.67, v: 0, w: -0.89}
+  - {duration: 0.80, v: 0, w: 0}
+  - {duration: 1.07, v: 0, w: -0.56}
+  - {duration: 0.30, v: 0, w: 0}
+  - {duration: 1.07, v: 0, w: 0.56}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 0.88, v: 0.08, w: 0.68}
+  - {duration: 0.70, v: 0, w: 0}
+  - {duration: 0.88, v: -0.08, w: -0.68}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 0.86, v: 0, w: -0.7}
+  - {duration: 0.30, v: 0, w: 0}
+  - {duration: 0.86, v: 0, w: 0.7}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 0.86, v: 0.29, w: 0}
+  - {duration: 0.50, v: 0, w: 0}
+  - {duration: 0.86, v: -0.29, w: 0}
+  - {duration: 0.50, v: 0, w: 0}
+  - {duration: 0.70, v: 0.09, w: 0.86}
+  - {duration: 0.70, v: 0, w: 0}
+  - {duration: 0.70, v: -0.09, w: -0.86}
+  - {duration: 0.50, v: 0, w: 0}
+  - {duration: 1.20, v: 0, w: -0.49}
+  - {duration: 0.60, v: 0, w: 0}
+  - {duration: 1.20, v: 0, w: 0.49}
+  - {duration: 0.90, v: 0, w: 0}
+  - {duration: 5.00, v: 0, w: 0}

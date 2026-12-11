@@ -1,0 +1,28 @@
+[control_node-2] [INFO] [1796884760.166469518] [gimbal_control]: feedback_only: 245 ticks, 21 overruns, prediction used 0 % (17.0 predictions/s), IMU stale 0 %, max compute 13.2 ms, max CAN 29.3 ms; q_ref -2.1 +4.2 +0.4 deg
+[imu_node-1] [INFO] [1796884763.473931311] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[control_node-2] [INFO] [1796884765.178788022] [gimbal_control]: feedback_only: 247 ticks, 16 overruns, prediction used 0 % (16.0 predictions/s), IMU stale 0 %, max compute 9.0 ms, max CAN 19.4 ms; q_ref -2.1 +4.3 +0.4 deg
+[imu_node-1] [INFO] [1796884768.475570835] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[vision_node-3] [INFO] [1796884768.618699875] [vision]: 14.4 fps, tag in 100 % of frames, detect max 25 ms, camera reopened 0x
+[control_node-2] [INFO] [1796884770.193693712] [gimbal_control]: feedback_only: 248 ticks, 19 overruns, prediction used 0 % (20.0 predictions/s), IMU stale 0 %, max compute 7.7 ms, max CAN 25.8 ms; q_ref -25.0 +3.7 -0.8 deg
+[imu_node-1] [INFO] [1796884773.475675880] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[control_node-2] [INFO] [1796884775.187468216] [gimbal_control]: feedback_only: 248 ticks, 13 overruns, prediction used 0 % (19.8 predictions/s), IMU stale 0 %, max compute 7.2 ms, max CAN 22.6 ms; q_ref -4.2 +3.6 +0.9 deg
+[imu_node-1] [INFO] [1796884778.475307950] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[vision_node-3] [INFO] [1796884778.681657515] [vision]: 15.1 fps, tag in 89 % of frames, detect max 19 ms, camera reopened 0x
+[control_node-2] [INFO] [1796884780.207368374] [gimbal_control]: feedback_only: 246 ticks, 20 overruns, prediction used 0 % (20.0 predictions/s), IMU stale 0 %, max compute 5.0 ms, max CAN 30.3 ms; q_ref +0.4 +3.6 +1.9 deg
+[imu_node-1] [INFO] [1796884783.475670325] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[control_node-2] [INFO] [1796884785.203616362] [gimbal_control]: feedback_only: 248 ticks, 12 overruns, prediction used 0 % (20.0 predictions/s), IMU stale 0 %, max compute 11.7 ms, max CAN 24.6 ms; q_ref +2.8 +3.6 +2.3 deg
+[imu_node-1] [INFO] [1796884788.474299502] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[vision_node-3] [INFO] [1796884788.745102556] [vision]: 15.1 fps, tag in 75 % of frames, detect max 18 ms, camera reopened 0x
+[control_node-2] [INFO] [1796884790.213264033] [gimbal_control]: feedback_only: 247 ticks, 23 overruns, prediction used 0 % (18.8 predictions/s), IMU stale 0 %, max compute 7.7 ms, max CAN 20.9 ms; q_ref -24.6 +4.3 +0.6 deg
+[imu_node-1] [INFO] [1796884793.473700446] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[control_node-2] [INFO] [1796884795.233634018] [gimbal_control]: feedback_only: 247 ticks, 18 overruns, prediction used 0 % (20.0 predictions/s), IMU stale 0 %, max compute 6.5 ms, max CAN 27.1 ms; q_ref -3.3 +3.6 +2.2 deg
+[imu_node-1] [INFO] [1796884798.473227888] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[vision_node-3] [INFO] [1796884798.799751757] [vision]: 15.1 fps, tag in 85 % of frames, detect max 20 ms, camera reopened 0x
+[control_node-2] [INFO] [1796884800.243098025] [gimbal_control]: feedback_only: 249 ticks, 10 overruns, prediction used 0 % (20.0 predictions/s), IMU stale 0 %, max compute 6.3 ms, max CAN 16.0 ms; q_ref +7.5 +3.6 +3.5 deg
+[imu_node-1] [INFO] [1796884803.476329224] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[control_node-2] [INFO] [1796884805.260726918] [gimbal_control]: feedback_only: 247 ticks, 20 overruns, prediction used 0 % (20.2 predictions/s), IMU stale 0 %, max compute 6.4 ms, max CAN 19.7 ms; q_ref +10.9 +3.5 +4.3 deg
+[imu_node-1] [INFO] [1796884808.474577034] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[vision_node-3] [INFO] [1796884808.859285128] [vision]: 15.1 fps, tag in 80 % of frames, detect max 19 ms, camera reopened 0x
+[control_node-2] [INFO] [1796884810.266532804] [gimbal_control]: feedback_only: 246 ticks, 18 overruns, prediction used 0 % (18.6 predictions/s), IMU stale 0 %, max compute 15.0 ms, max CAN 27.8 ms; q_ref +0.5 +3.7 +3.1 deg
+[imu_node-1] [INFO] [1796884813.473145277] [imu_a]: IMU A: 100.0 Hz, 0 read errors in 5 s
+[control_node-2] [INFO] [1796884815.292078986] [gimbal_control]: feedback_only: 246 ticks, 30 overruns, prediction used 0 % (18.2 predictions/s), IMU stale 0 %, max compute 9.6 ms, max CAN 26.8 ms; q_ref +0.5 +3.7 +3.1 deg

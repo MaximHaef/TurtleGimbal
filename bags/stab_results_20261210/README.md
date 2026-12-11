@@ -10,7 +10,7 @@ Runs: series 2 (`stab_ab2`, mixed motion, 3 A/B pairs) and the video series (`vi
 |---|---|
 | `figures/` | fig1–fig7 and per-series error time series |
 | `tables/` | `runs.csv`, `series.csv`, `motion.csv`, `tag_lost_vs_camera_rate.csv` |
-| `data/<series>/<run>/` | `meta.yaml`, `gimbal.yaml`, sequence, logs, `analysis/` (`tag.csv`, `control.csv`, `summary.json`, `error.png`) |
+| `experiments/<series>/<run>/` | `meta.yaml`, `gimbal.yaml`, sequence, logs, `analysis/` (`tag.csv`, `control.csv`, `summary.json`, `error.png`) |
 
 The rosbags (`.mcap`, ~640 MB; the video series include the annotated camera stream) and the rendered videos (~1.2 GB) are **not** in the repo to stay within the LFS quota. They are kept offline with the full result package.
 
